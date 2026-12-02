@@ -8,9 +8,11 @@ namespace TheCafePOS_WPF.ViewModels
     public sealed class MenuTile
     {
         /// <param name="deal">Promotion to show instead of the usual size/old-price line (in the "Ưu đãi" section).</param>
-        public MenuTile(Product product, string? deal = null)
+        /// <param name="bestSeller">Shown with a 🔥 mark; best sellers lead the "Tất cả" list.</param>
+        public MenuTile(Product product, string? deal = null, bool bestSeller = false)
         {
             Product = product;
+            IsBestSeller = bestSeller;
             var meta = new List<string>();
             if (product.OriginalPrice > product.BasePrice) meta.Add($"{product.OriginalPrice:N0}đ");
             if (product.IsBeverage && product.Sizes.Count > 1) meta.Add($"Size {product.DefaultSize}");
@@ -20,6 +22,7 @@ namespace TheCafePOS_WPF.ViewModels
         }
 
         public Product Product { get; }
+        public bool IsBestSeller { get; }
         public string Name => Product.Name;
         public string ImageUrl => Product.ImageUrl;
         public string FormattedPrice => Product.FormattedPrice;

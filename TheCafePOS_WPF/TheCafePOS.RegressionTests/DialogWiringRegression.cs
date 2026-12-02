@@ -41,17 +41,12 @@ internal static class DialogWiringRegression
         Wire<OptionCustomModal>(typeof(Product), typeof(int));
         Wire<OptionCustomModal>(typeof(Product), typeof(int), typeof(OrderItem), typeof(bool));
         Wire<ProductConfigurationWindow>(typeof(Product));
-        Wire<IngredientWindow>();
-        Wire<RecipeWindow>(typeof(Product));
         Wire<StoreSettingsWindow>();
         Wire<PromotionsWindow>();
         Wire<CustomerListWindow>();
         Wire<OrderQueueWindow>();
         Wire<CustomerModal>();
         Wire<ReceiptWindow>(typeof(Order), typeof(bool));
-        Wire<VouchersWindow>();
-        Wire<PurchasingWindow>();
-        Wire<StockReportWindow>();
         Wire<TheCafePOS_WPF.MainWindow>();
 
         Check(services.GetRequiredService<IDialogFactory>() is DialogFactory, "Dialog factory is registered");

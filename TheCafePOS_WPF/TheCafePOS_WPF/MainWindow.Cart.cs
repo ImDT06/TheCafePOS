@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using TheCafePOS_WPF.Core;
 using TheCafePOS_WPF.Models;
@@ -21,7 +21,7 @@ public partial class MainWindow
                 Content = new DockPanel { Children =
                 {
                     new MaterialDesignThemes.Wpf.PackIcon { Kind = icon, Width = 20, Height = 20, Margin = new Thickness(0, 2, 10, 0), VerticalAlignment = VerticalAlignment.Top },
-                    new StackPanel { Children = { new TextBlock { Text = text, FontWeight = FontWeights.SemiBold, FontSize = 14 }, new TextBlock { Text = hint, FontSize = 12, Foreground = System.Windows.Media.Brushes.Gray } } }
+                    new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { new TextBlock { Text = text, FontWeight = FontWeights.SemiBold, FontSize = 15 }, new TextBlock { Text = hint, FontSize = 12, Foreground = System.Windows.Media.Brushes.Gray, Visibility = enabled ? Visibility.Collapsed : Visibility.Visible } } }
                 } } };
             b.Click += (_, _) => { popup.IsOpen = false; run(); };
             return b;

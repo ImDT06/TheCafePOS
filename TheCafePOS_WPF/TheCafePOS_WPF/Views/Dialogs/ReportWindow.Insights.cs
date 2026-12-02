@@ -49,7 +49,7 @@ public partial class ReportWindow
         var mix = new UniformGrid { Columns = 3, Margin = new Thickness(-6, 0, -6, 16) };
         mix.Children.Add(Breakdown("Phương thức thanh toán", new[] { ("Tiền mặt", report.Cash), ("Chuyển khoản", report.Transfer) }));
         mix.Children.Add(Breakdown("Loại đơn", new[] { ("Mang đi", orders.Where(o => o.ServiceType == "Mang đi").Sum(o => o.TotalAmount)), ("Tại chỗ", orders.Where(o => o.ServiceType == "Tại chỗ").Sum(o => o.TotalAmount)) }));
-        mix.Children.Add(Breakdown("Các khoản giảm", new[] { ("Khuyến mãi giờ", orders.Sum(o => o.PromotionAmount)), ("Đổi điểm", orders.Sum(o => o.LoyaltyAmount)), ("Giảm thủ công", orders.Sum(o => o.DiscountAmount)) }, showShare: false));
+        mix.Children.Add(Breakdown("Các khoản giảm", new[] { ("Khuyến mãi giờ", orders.Sum(o => o.PromotionAmount)), ("Ưu đãi tích ly", orders.Sum(o => o.RewardAmount)), ("Giảm thủ công", orders.Sum(o => o.DiscountAmount)) }, showShare: false));
         panel.Children.Add(mix);
 
         // Active menu items with no or very few sales in the period are candidates to promote or drop.

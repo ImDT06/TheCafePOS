@@ -21,6 +21,10 @@ public class StaffAccount
     public string PinSalt { get; set; } = "";
     public string PinHash { get; set; } = "";
     [System.Text.Json.Serialization.JsonIgnore] public bool HasPin => PinHash.Length > 0;
+    // Wrong passwords/PINs in a row, how many locks since the last good sign-in, and when the current lock ends.
+    public int FailedLogins { get; set; }
+    public int LockLevel { get; set; }
+    public DateTime LockedUntilUtc { get; set; }
 }
 public class ApprovalRecord
 {
@@ -51,7 +55,8 @@ public sealed partial class AuthService : Interfaces.IAuthService
         // The Quản lý role was dropped: its accounts become Nhân viên and their remembered sessions stop working.
         foreach (var account in _state.Accounts.Where(a => a.Role == "Manager")) { account.Role = "Cashier"; account.SessionVersion++; }
     }
-    private readonly Dictionary<string, (int Count, DateTime Until)> _attempts = new(StringComparer.OrdinalIgnoreCase);
+    // Failed sign-ins for names that have no account; real accounts keep theirs on StaffAccount.
+    private readonly Dictionary<string, (int Failures, int Level, DateTime Until)> _attempts = new(StringComparer.OrdinalIgnoreCase);
     public StaffAccount? CurrentUser { get; private set; }
     public bool NeedsSetup => _state.Accounts.Count == 0;
     // Management rights (menu, stock, reports, approvals) belong to the owner only.
@@ -104,29 +109,65 @@ public sealed partial class AuthService : Interfaces.IAuthService
     private StaffAccount Verify(string username, string password)
     {
         username = username.Trim();
-        var attempt = _attempts.GetValueOrDefault(username);
-        if (attempt.Until > DateTime.UtcNow) throw new InvalidOperationException("Đăng nhập sai nhiều lần. Thử lại sau 1 phút.");
-        var account = _state.Accounts.FirstOrDefault(a => a.Username.Equals(username, StringComparison.OrdinalIgnoreCase));
+        ThrowIfLocked(username);
+        var account = FindAccount(username);
         if (account is null || !account.IsActive || !CryptographicOperations.FixedTimeEquals(Hash(password, Convert.FromBase64String(account.Salt)), Convert.FromBase64String(account.PasswordHash)))
         {
             RecordFailure(username);
             throw new InvalidOperationException("Tên đăng nhập hoặc mật khẩu không đúng.");
         }
-        _attempts.Remove(username);
+        SaveLock(username, default);
         return account;
     }
+    public const int FailuresBeforeLock = 5, MaxLockMinutes = 30;
+    private StaffAccount? FindAccount(string username) => _state.Accounts.FirstOrDefault(a => a.Username.Equals(username, StringComparison.OrdinalIgnoreCase));
+    // Kept on the account so restarting the app does not lift a lock; names without an account are only tracked in memory.
+    private (int Failures, int Level, DateTime Until) LockState(string username) =>
+        FindAccount(username) is { } account ? (account.FailedLogins, account.LockLevel, account.LockedUntilUtc) : _attempts.GetValueOrDefault(username);
+    private void ThrowIfLocked(string username)
+    {
+        var left = LockState(username).Until - DateTime.UtcNow;
+        if (left > TimeSpan.Zero) throw new InvalidOperationException($"Đăng nhập sai nhiều lần. Thử lại sau {Math.Ceiling(left.TotalMinutes):0} phút.");
+    }
     // Wrong passwords and wrong PINs share one counter, so switching between them does not reset the lock.
+    // Five in a row lock for 1 minute; after that every further miss locks again for twice as long, up to 30 minutes, until a sign-in succeeds.
     private void RecordFailure(string username)
     {
-        int count = _attempts.GetValueOrDefault(username).Count + 1;
-        _attempts[username] = (count >= 5 ? 0 : count, count >= 5 ? DateTime.UtcNow.AddMinutes(1) : DateTime.MinValue);
+        var (failures, level, until) = LockState(username);
+        if (level > 0 || ++failures >= FailuresBeforeLock)
+        {
+            until = DateTime.UtcNow.AddMinutes(Math.Min(MaxLockMinutes, 1 << Math.Min(level, 5)));
+            level++; failures = 0;
+        }
+        SaveLock(username, (failures, level, until));
     }
+    private void SaveLock(string username, (int Failures, int Level, DateTime Until) state)
+    {
+        if (FindAccount(username) is not { } account)
+        {
+            if (state == default) _attempts.Remove(username); else _attempts[username] = state;
+            return;
+        }
+        if ((account.FailedLogins, account.LockLevel, account.LockedUntilUtc) == state) return;
+        (account.FailedLogins, account.LockLevel, account.LockedUntilUtc) = state;
+        _db.Write("auth", _state);
+    }
+    /// <summary>Wrong attempts since the last lock and when the current lock ends (MinValue when not locked).</summary>
+    public (int Failures, DateTime LockedUntilUtc) SignInLock(string username)
+    {
+        var (failures, _, until) = LockState(username.Trim());
+        return (failures, until);
+    }
+    private static void ClearLock(StaffAccount account) => (account.FailedLogins, account.LockLevel, account.LockedUntilUtc) = (0, 0, default);
     public void Login(string username, string password) => CurrentUser = Verify(username, password);
     public static bool IsValidPin(string pin) => pin.Length is >= 4 and <= 6 && pin.All(char.IsAsciiDigit);
+    // One repeated digit (1111) or a run up or down (1234, 9876) is the first thing anyone tries.
+    public static bool IsWeakPin(string pin) =>
+        pin.Distinct().Count() == 1 || new[] { 1, -1 }.Any(step => Enumerable.Range(1, pin.Length - 1).All(i => pin[i] - pin[i - 1] == step));
     // Staff only: the owner signs in and approves with the full password.
     public void LoginWithPin(string username, string pin)
     {
-        if (_attempts.GetValueOrDefault(username).Until > DateTime.UtcNow) throw new InvalidOperationException("Đăng nhập sai nhiều lần. Thử lại sau 1 phút.");
+        ThrowIfLocked(username);
         var account = _state.Accounts.FirstOrDefault(a => a.Username == username);
         if (account is not { IsActive: true, Role: "Cashier", HasPin: true }
             || !CryptographicOperations.FixedTimeEquals(Hash(pin, Convert.FromBase64String(account.PinSalt)), Convert.FromBase64String(account.PinHash)))
@@ -134,7 +175,9 @@ public sealed partial class AuthService : Interfaces.IAuthService
             RecordFailure(username);
             throw new InvalidOperationException("Mã PIN không đúng.");
         }
-        _attempts.Remove(username);
+        SaveLock(username, default);
+        // A temporary password has to be replaced first, and only the password sign-in leads there.
+        if (account.MustChangePassword) throw new InvalidOperationException("Tài khoản đang dùng mật khẩu tạm. Hãy đăng nhập bằng mật khẩu để đổi mật khẩu.");
         CurrentUser = account;
     }
     public const string StaffCheckPrefix = "Staff:";
@@ -186,14 +229,14 @@ public sealed partial class AuthService : Interfaces.IAuthService
     private static void SetPinHash(StaffAccount account, string pin)
     {
         if (!IsValidPin(pin)) throw new InvalidOperationException("Mã PIN gồm 4–6 chữ số.");
+        if (IsWeakPin(pin)) throw new InvalidOperationException("Mã PIN quá dễ đoán (một số lặp lại hoặc dãy liên tiếp như 1234, 9876). Chọn mã khác.");
         var salt = RandomNumberGenerator.GetBytes(16);
         account.PinSalt = Convert.ToBase64String(salt); account.PinHash = Convert.ToBase64String(Hash(pin, salt));
     }
     public void SetPin(string username, string pin)
     {
         var target = ManagedAccount(username);
-        UpdateAccount(target, "Đặt mã PIN", () => SetPinHash(target, pin));
-        _attempts.Remove(username);
+        UpdateAccount(target, "Đặt mã PIN", () => { SetPinHash(target, pin); ClearLock(target); });
     }
     public void ChangePin(string password, string newPin)
     {
@@ -218,16 +261,14 @@ public sealed partial class AuthService : Interfaces.IAuthService
     public void ResetPassword(string username, string temporaryPassword)
     {
         var target = ManagedAccount(username);
-        UpdateAccount(target, "Đặt lại mật khẩu", () => { SetPassword(target, temporaryPassword); target.MustChangePassword = true; });
-        _attempts.Remove(username);
+        UpdateAccount(target, "Đặt lại mật khẩu", () => { SetPassword(target, temporaryPassword); target.MustChangePassword = true; ClearLock(target); });
     }
     public void SetAccountActive(string username, bool active)
     {
         var target = ManagedAccount(username);
         var shift = _currentShift();
         if (!active && shift.Status == "Open" && shift.CashierName == username) throw new InvalidOperationException("Nhân viên đang có ca mở. Chốt ca trước khi khóa tài khoản.");
-        UpdateAccount(target, active ? "Mở khóa tài khoản" : "Khóa tài khoản", () => target.IsActive = active);
-        if (active) _attempts.Remove(username);
+        UpdateAccount(target, active ? "Mở khóa tài khoản" : "Khóa tài khoản", () => { target.IsActive = active; if (active) ClearLock(target); });
     }
     public void DeleteAccount(string username)
     {

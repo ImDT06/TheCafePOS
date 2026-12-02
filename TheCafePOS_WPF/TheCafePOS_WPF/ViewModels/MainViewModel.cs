@@ -20,7 +20,6 @@ namespace TheCafePOS_WPF.ViewModels
     public class MainViewModel : ViewModelBase
     {
         public const string AllCategories = "ALL";
-        public const string BestSellers = "TOP";
         public const string Deals = "DEALS";
         private const int BestSellerCount = 12;
         private List<string> _bestSellerIds = new();
@@ -39,15 +38,12 @@ namespace TheCafePOS_WPF.ViewModels
         private readonly IAuthService _auth;
         private readonly IHoldOrderService _holds;
         private readonly IStickerPrinterService _stickers;
-        private readonly IVoucherService _vouchers;
         private IReadOnlyList<string> _channelOptions = Array.Empty<string>();
         private string _channel = StoreSettings.Counter;
 
         public MainViewModel(ICatalogService catalog, IOrderService orders, IShiftService shifts, ICustomerService customers,
-            IPromotionService promotions, IStoreSettingsService settings, IAuthService auth, IHoldOrderService holds, IStickerPrinterService stickers,
-            IVoucherService vouchers)
+            IPromotionService promotions, IStoreSettingsService settings, IAuthService auth, IHoldOrderService holds, IStickerPrinterService stickers)
         {
-            _vouchers = vouchers;
             _catalog = catalog;
             _orders = orders;
             _shifts = shifts;
@@ -92,8 +88,6 @@ namespace TheCafePOS_WPF.ViewModels
         public decimal Discount { get; private set; }
         public string DiscountReason { get; private set; } = "";
         public string CustomerPhone { get; private set; } = "";
-        public int RedeemPoints { get; private set; }
-        public string VoucherCode { get; private set; } = "";
 
         /// <summary>Bound two-way to the channel picker; see <see cref="SetChannel"/>.</summary>
         public string Channel
@@ -121,12 +115,13 @@ namespace TheCafePOS_WPF.ViewModels
         public decimal Subtotal => CartItems.Sum(i => i.TotalPrice);
         public (decimal Amount, string Names) Promotions => IsAppOrder ? (0m, "") : _promotions.PromotionsFor(CartItems, DataStoreService.CafeNow);
         public decimal PromoAmount => Promotions.Amount;
-        public decimal RedeemValue => RedeemPoints * DataStoreService.PointValue;
+        /// <summary>Applied by itself when the member has enough drinks stamped; never more than what is left to pay.</summary>
+        public bool UseReward => IsCounterOrder && _customers.CanUseReward(Member);
+        public decimal RewardAmount => UseReward ? _customers.RewardFor(Subtotal + ChannelSurcharge - Discount - PromoAmount) : 0;
         public decimal ChannelSurcharge => IsAppOrder && _settings.Settings.Channels.FirstOrDefault(c => c.Name == Channel) is { } ch
             ? Math.Ceiling(Subtotal * ch.MarkupPercent / 100m / 1000m) * 1000m : 0;
-        public decimal VoucherAmount => VoucherCode.Length == 0 ? 0 : TryEvaluateVoucher(VoucherCode, out var amount, out _) ? amount : 0;
         /// <summary>Amount after every reduction, before VAT is added on top.</summary>
-        public decimal NetTotal => Subtotal + ChannelSurcharge - Discount - PromoAmount - RedeemValue - VoucherAmount;
+        public decimal NetTotal => Subtotal + ChannelSurcharge - Discount - PromoAmount - RewardAmount;
         public int VatPercent => _settings.Settings.VatPercent;
         public bool VatIncluded => _settings.Settings.PricesIncludeVat;
         public decimal VatAmount => DataStoreService.VatFor(NetTotal, VatPercent, VatIncluded);
@@ -138,13 +133,27 @@ namespace TheCafePOS_WPF.ViewModels
         // Groups with nothing to sell (e.g. a deal section whose bundle items were retired) are left out.
         public IReadOnlyList<(string Id, string Name)> CategoryOptions =>
             new[] { (AllCategories, "Tất cả") }
-                .Concat(BestSellerIds().Count > 0 ? new[] { (BestSellers, "Bán chạy") } : Array.Empty<(string, string)>())
                 .Concat(DealLabels().Count > 0 ? new[] { (Deals, "Ưu đãi") } : Array.Empty<(string, string)>())
                 .Concat(_catalog.Categories.Where(c => c.IsActive && _catalog.Products.Any(p => IsSellable(p) && (p.CategoryId == c.Id || p.FeaturedCategoryIds.Contains(c.Id))))
                     .OrderBy(c => c.DisplayOrder).Select(c => (c.Id, c.Name)))
                 .ToList();
 
         public bool ShiftOpen => _shifts.CurrentShift.Status == "Open";
+
+        /// <summary>Shift name by its start: before 11:00 morning, before 17:00 afternoon, otherwise evening.</summary>
+        public static string ShiftName(DateTime start) => start.Hour < 11 ? "Ca sáng" : start.Hour < 17 ? "Ca chiều" : "Ca tối";
+
+        /// <summary>Header line for the open shift, e.g. ("Ca sáng · lan", "07:02 → nay · 3 giờ 12 phút"); "Chưa mở ca" when closed.</summary>
+        public (string Title, string Detail) ShiftHeader(DateTime now)
+        {
+            var shift = _shifts.CurrentShift;
+            if (shift.Status != "Open") return ("Chưa mở ca", "Mở ca để bắt đầu bán");
+            var span = now - shift.StartTime;
+            if (span < TimeSpan.Zero) span = TimeSpan.Zero;
+            string length = span.TotalHours >= 1 ? $"{(int)span.TotalHours} giờ {span.Minutes} phút" : $"{span.Minutes} phút";
+            string from = shift.StartTime.Date == now.Date ? $"{shift.StartTime:HH:mm}" : $"{shift.StartTime:HH:mm dd/MM}";
+            return ($"{ShiftName(shift.StartTime)} · {shift.CashierName}", $"{from} → nay · {length}");
+        }
         public bool ShowOpenShiftHint => !ShiftOpen;
 
         /// <summary>Payment error if any, otherwise a hint about the shift state; empty when checkout is possible.</summary>
@@ -170,7 +179,7 @@ namespace TheCafePOS_WPF.ViewModels
             get
             {
                 // The order "exists" only once the first item is added; until then show guidance instead of a time.
-                if (CartStartedAt is not DateTime started) return "Chọn món bên trái để bắt đầu";
+                if (CartStartedAt is not DateTime started) return ""; // the empty cart already says what to do
                 int minutes = (int)(DateTime.Now - started).TotalMinutes;
                 return $"Bắt đầu {started:HH:mm} ({(minutes < 1 ? "vừa xong" : $"{minutes} phút trước")})";
             }
@@ -181,9 +190,8 @@ namespace TheCafePOS_WPF.ViewModels
         public string CashButtonText => IsAppOrder ? $"Ghi nhận đơn {Channel}" : "Tiền mặt";
         public string CustomerButtonText => Member is null ? "Thành viên" : "Đổi khách";
         public string DiscountButtonText => Discount > 0 ? "Sửa giảm giá" : "Giảm giá";
-        public string VoucherButtonText => VoucherCode.Length > 0 ? "Đổi voucher" : "Voucher";
 
-        public string CustomerLine => Member is { } m ? $"{m.Name}: {m.Points} điểm, hạng {m.Tier}" : "";
+        public string CustomerLine => Member is { } m ? $"{m.Name}: đã tích {m.Stamps}/{_settings.Settings.StampsForReward} ly" : "";
         public bool ShowCustomerLine => Member is not null;
         public string SubtotalLine => $"Tạm tính {Subtotal:N0}đ";
         // Subtotal is only worth a line when something changes it.
@@ -198,12 +206,10 @@ namespace TheCafePOS_WPF.ViewModels
             }
         }
         public bool ShowPromoLine => PromoAmount > 0;
-        public string LoyaltyLine => $"Đổi {RedeemPoints} điểm −{RedeemValue:N0}đ";
-        public bool ShowLoyaltyLine => RedeemPoints > 0;
+        public string LoyaltyLine => $"Ưu đãi đủ {_settings.Settings.StampsForReward} ly −{RewardAmount:N0}đ";
+        public bool ShowLoyaltyLine => RewardAmount > 0;
         public string DiscountLine => $"Giảm giá −{Discount:N0}đ ({DiscountReason})";
         public bool ShowDiscountLine => Discount > 0;
-        public string VoucherLine => $"Voucher {VoucherCode}: −{VoucherAmount:N0}đ";
-        public bool ShowVoucherLine => VoucherCode.Length > 0;
         public string VatLine => VatIncluded ? $"Đã gồm VAT {VatPercent}%: {VatAmount:N0}đ" : $"Thuế VAT {VatPercent}%: +{VatAmount:N0}đ";
         public bool ShowVatLine => VatPercent > 0 && HasItems;
 
@@ -217,8 +223,7 @@ namespace TheCafePOS_WPF.ViewModels
         private void Changed(bool clearCheckoutError = true)
         {
             if (clearCheckoutError) CheckoutError = null;
-            if (DropInvalidVoucher() is { } reason) Raise(new PosMessage($"Đã bỏ voucher {reason}", true));
-            if (DropInvalidAdjustments()) Raise(new PosMessage("Đã bỏ giảm giá / đổi điểm vì vượt quá tạm tính.", true));
+            if (DropInvalidAdjustments()) Raise(new PosMessage("Đã bỏ giảm giá vì vượt quá tạm tính.", true));
             OnPropertyChanged(string.Empty);
         }
 
@@ -231,6 +236,7 @@ namespace TheCafePOS_WPF.ViewModels
 
         #region Menu
 
+        public int AutoLockMinutes => _settings.Settings.AutoLockMinutes;
         public void ReloadSettings()
         {
             _channelOptions = new[] { StoreSettings.Counter }.Concat(_settings.Settings.Channels.Where(c => c.IsActive).Select(c => c.Name)).ToList();
@@ -257,10 +263,17 @@ namespace TheCafePOS_WPF.ViewModels
         /// <summary>Reloads categories from the store (after catalog edits) and shows the whole menu.</summary>
         public void ReloadMenu()
         {
+            BuildCategoryList();
+            SelectCategory(AllCategories);
+        }
+
+        // The rail changes with sales too ("Bán chạy" appears after the first sale), so it is rebuilt after each order.
+        private void BuildCategoryList()
+        {
             // Featured sections: the seeded new-items, deals and seasonal-combo sections, plus any placed before the regular groups.
             var featured = _catalog.Categories.Where(c => c.DisplayOrder < 0).Select(c => c.Id)
                 .Concat(new[] { DataStoreService.NewCategoryId, DataStoreService.DealCategoryId, DataStoreService.SeasonalComboCategoryId }).ToHashSet();
-            string Highlight(string id) => id == BestSellers ? "best" : id == Deals || featured.Contains(id) ? "featured" : "";
+            string Highlight(string id) => id == Deals || featured.Contains(id) ? "featured" : "";
             var options = CategoryOptions;
             int firstRegular = options.Select((c, i) => (c.Id, i)).FirstOrDefault(x => x.Id != AllCategories && Highlight(x.Id) == "", (Id: "", i: -1)).i;
             bool anyHighlight = options.Any(c => Highlight(c.Id) != "");
@@ -272,13 +285,12 @@ namespace TheCafePOS_WPF.ViewModels
             CategoryList = options.Select((c, i) => new CategoryOption(c.Id, c.Name, Highlight(c.Id), anyHighlight && i == firstRegular,
                 c.Id == AllCategories || Highlight(c.Id) != "" ? "" : Photo(c.Id))).ToList();
             OnPropertyChanged(nameof(CategoryList));
-            SelectCategory(AllCategories);
         }
 
         public void SelectCategory(string categoryId)
         {
             SelectedCategoryId = categoryId;
-            if (categoryId == BestSellers) _bestSellerIds = BestSellerIds();
+            _bestSellerIds = BestSellerIds();
             if (categoryId == Deals) _dealLabels = DealLabels();
             foreach (var option in CategoryList) option.IsSelected = option.Id == categoryId;
             RefreshMenu();
@@ -295,7 +307,7 @@ namespace TheCafePOS_WPF.ViewModels
         {
             MenuItems.Clear();
             foreach (var product in FilterProducts(SearchText))
-                MenuItems.Add(new MenuTile(product, SelectedCategoryId == Deals ? _dealLabels.GetValueOrDefault(product.Id) : null));
+                MenuItems.Add(new MenuTile(product, SelectedCategoryId == Deals ? _dealLabels.GetValueOrDefault(product.Id) : null, SelectedCategoryId == AllCategories && IsBestSeller(product.Id)));
             OnPropertyChanged(nameof(MenuCountText));
             OnPropertyChanged(nameof(HasNoProducts));
         }
@@ -307,12 +319,12 @@ namespace TheCafePOS_WPF.ViewModels
             var categoryOrder = _catalog.Categories.GroupBy(c => c.Id).ToDictionary(g => g.Key, g => g.First().DisplayOrder);
             return _catalog.Products.Where(p =>
             {
-                bool matchCat = SelectedCategoryId == AllCategories || SelectedCategoryId == BestSellers && _bestSellerIds.Contains(p.Id)
+                bool matchCat = SelectedCategoryId == AllCategories
                     || SelectedCategoryId == Deals && _dealLabels.ContainsKey(p.Id) || p.CategoryId == SelectedCategoryId || p.FeaturedCategoryIds.Contains(SelectedCategoryId);
                 bool matchSearch = search.Length == 0 || p.Name.ToLower().Contains(search);
                 return IsSellable(p) && matchCat && matchSearch;
-            }).OrderBy(p => p.IsSoldOut).ThenBy(p => SelectedCategoryId == BestSellers ? _bestSellerIds.IndexOf(p.Id) : 0)
-                .ThenBy(p => categoryOrder.GetValueOrDefault(p.CategoryId)).ToList();
+            }).OrderBy(p => p.IsSoldOut).ThenBy(p => SelectedCategoryId == AllCategories && _bestSellerIds.IndexOf(p.Id) is >= 0 and var rank ? rank : int.MaxValue)
+                .ThenBy(p => categoryOrder.GetValueOrDefault(p.CategoryId)).ThenBy(p => p.Name, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("vi-VN"), true)).ToList();
         }
 
         private bool IsSellable(Product p) => (!p.IsTopping || p.SoldSeparately) && p.IsActive && _catalog.Categories.Any(c => c.Id == p.CategoryId && c.IsActive);
@@ -333,13 +345,29 @@ namespace TheCafePOS_WPF.ViewModels
             return labels;
         }
 
-        /// <summary>Most-sold products of the last 7 days by cups/portions, best first.</summary>
-        private List<string> BestSellerIds() =>
-            SoldSince(DataStoreService.CafeNow.AddDays(-7)).OrderByDescending(s => s.Value).Select(s => s.Key).Take(BestSellerCount).ToList();
+        /// <summary>
+        /// Best sellers that lead "Tất cả": the 7 days before today, so the order stays put all day and the cashier
+        /// learns where things are; a shop with no earlier sales uses today's. Empty when the owner chose plain order.
+        /// </summary>
+        private List<string> BestSellerIds()
+        {
+            if (!_settings.Settings.BestSellersFirst) return new();
+            var today = DataStoreService.CafeNow.Date;
+            var sold = SoldBetween(today.AddDays(-7), today);
+            if (sold.Count == 0) sold = SoldBetween(today, DateTime.MaxValue);
+            return sold.OrderByDescending(s => s.Value).Select(s => s.Key).Take(BestSellerCount).ToList();
+        }
+
+        private Dictionary<string, int> SoldBetween(DateTime from, DateTime to) =>
+            _orders.CompletedOrders.Where(o => o.PaymentStatus == "Completed" && !o.IsCancelled && o.RefundedAmount < o.TotalAmount && o.CreatedAt >= from && o.CreatedAt < to)
+                .SelectMany(o => o.Items).GroupBy(i => i.ProductId).ToDictionary(g => g.Key, g => g.Sum(i => i.Quantity));
+
+        public bool IsBestSeller(string productId) => _bestSellerIds.Contains(productId);
 
         /// <summary>Cups/portions sold per product in paid orders since the given time.</summary>
         private Dictionary<string, int> SoldSince(DateTime since) =>
-            _orders.CompletedOrders.Where(o => o.PaymentStatus == "Completed" && o.CreatedAt >= since)
+            // Cancelled or fully refunded orders were not really sold.
+            _orders.CompletedOrders.Where(o => o.PaymentStatus == "Completed" && !o.IsCancelled && o.RefundedAmount < o.TotalAmount && o.CreatedAt >= since)
                 .SelectMany(o => o.Items).GroupBy(i => i.ProductId).ToDictionary(g => g.Key, g => g.Sum(i => i.Quantity));
 
         public Product? FindActiveProduct(string productId) => _catalog.Products.FirstOrDefault(p => p.Id == productId && p.IsActive);
@@ -465,7 +493,7 @@ namespace TheCafePOS_WPF.ViewModels
             if (IsAppOrder)
             {
                 ServiceType = DefaultServiceType;
-                Discount = 0; DiscountReason = ""; CustomerPhone = ""; RedeemPoints = 0; VoucherCode = "";
+                Discount = 0; DiscountReason = ""; CustomerPhone = "";
             }
             Changed();
         }
@@ -480,52 +508,21 @@ namespace TheCafePOS_WPF.ViewModels
             Changed();
         }
 
-        private bool TryEvaluateVoucher(string code, out decimal amount, out string error)
+        public void SetCustomer(string phone)
         {
-            try { amount = _vouchers.EvaluateVoucher(code, Subtotal, PromoAmount, DataStoreService.CafeNow); error = ""; return true; }
-            catch (InvalidOperationException ex) { amount = 0; error = ex.Message; return false; }
-        }
-
-        /// <summary>Applies a voucher code; an empty code removes it.</summary>
-        /// <returns>null when applied or removed, otherwise why the code was refused.</returns>
-        public string? ApplyVoucher(string code)
-        {
-            string normalized = DataStoreService.NormalizeVoucherCode(code);
-            if (normalized.Length == 0) { VoucherCode = ""; Changed(); return null; }
-            if (IsAppOrder) return "Đơn từ app giao hàng không áp dụng voucher của quán.";
-            if (!TryEvaluateVoucher(normalized, out var amount, out var error)) return error;
-            if (Subtotal + ChannelSurcharge - Discount - PromoAmount - RedeemValue - amount <= 0) return "Voucher làm tổng tiền về 0. Hãy bỏ bớt giảm giá khác.";
-            VoucherCode = normalized;
-            Changed();
-            return null;
-        }
-
-        /// <returns>Why the voucher was dropped (the cart no longer qualifies), or null when it still applies.</returns>
-        private string? DropInvalidVoucher()
-        {
-            if (VoucherCode.Length == 0) return null;
-            string code = VoucherCode;
-            if (!HasItems) { VoucherCode = ""; return null; }
-            if (TryEvaluateVoucher(code, out _, out var error)) return null;
-            VoucherCode = "";
-            return $"{code}: {error}";
-        }
-
-        public void SetCustomer(string phone, int redeemPoints)
-        {
-            CustomerPhone = phone; RedeemPoints = redeemPoints;
+            CustomerPhone = phone;
             Changed();
         }
 
         /// <summary>
-        /// Drops discount and redeemed points once they no longer fit (empty cart or non-positive total).
+        /// Drops the manual discount once it no longer fits (empty cart or nothing left to pay before the reward).
         /// </summary>
         /// <returns>true when adjustments on a non-empty cart were dropped, so the cashier should be told.</returns>
         public bool DropInvalidAdjustments()
         {
-            if (HasItems && NetTotal > 0) return false;
-            bool notify = HasItems && (Discount > 0 || RedeemPoints > 0 || VoucherCode.Length > 0);
-            Discount = 0; DiscountReason = ""; RedeemPoints = 0; VoucherCode = "";
+            if (HasItems && Subtotal + ChannelSurcharge - Discount - PromoAmount > 0) return false;
+            bool notify = HasItems && Discount > 0;
+            Discount = 0; DiscountReason = "";
             return notify;
         }
 
@@ -563,15 +560,18 @@ namespace TheCafePOS_WPF.ViewModels
 
         /// <summary>Persists the order. Once this returns the sale is recorded and must not be charged again.</summary>
         public Order CompleteCheckout(string paymentMethod, decimal cashGiven, bool qrApproved = false, decimal transferAmount = 0) =>
-            _orders.Checkout(CartItems, paymentMethod, cashGiven, CheckoutId, qrApproved, ServiceType, Discount, DiscountReason, CustomerPhone, RedeemPoints, _channel, VoucherCode, transferAmount);
+            _orders.Checkout(CartItems, paymentMethod, cashGiven, CheckoutId, qrApproved, ServiceType, Discount, DiscountReason, CustomerPhone, UseReward, _channel, transferAmount);
 
         /// <summary>Resets the cart and all adjustments for the next customer.</summary>
         public void StartNewOrder()
         {
-            Discount = 0; DiscountReason = ""; ServiceType = DefaultServiceType; CustomerPhone = ""; RedeemPoints = 0; VoucherCode = "";
+            Discount = 0; DiscountReason = ""; ServiceType = DefaultServiceType; CustomerPhone = "";
             _channel = StoreSettings.Counter;
             ClearCart();
             LoadNextOrderNumber();
+            // The sale may have changed best sellers; keep the cashier's section unless it disappeared.
+            BuildCategoryList();
+            SelectCategory(CategoryList.Any(c => c.Id == SelectedCategoryId) ? SelectedCategoryId : AllCategories);
         }
 
         /// <returns>null on success, otherwise why the sticker data could not be produced.</returns>

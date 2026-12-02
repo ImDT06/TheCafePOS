@@ -131,7 +131,7 @@ public sealed class PromotionDealTests : IDisposable
     [Fact]
     public void Deal_section_lists_items_of_running_promotions_with_their_offer()
     {
-        var vm = new MainViewModel(Store, Store, Store, Store, Store, Store, TestHost.Auth, TestHost.Holds, TestHost.Stickers, Store);
+        var vm = new MainViewModel(Store, Store, Store, Store, Store, Store, TestHost.Auth, TestHost.Holds, TestHost.Stickers);
         vm.ReloadMenu();
         Assert.DoesNotContain(vm.CategoryList, c => c.Id == MainViewModel.Deals);
 
@@ -148,7 +148,7 @@ public sealed class PromotionDealTests : IDisposable
     {
         var empty = new Category { Name = "Deal empty" };
         Store.SaveCategory(empty);
-        var vm = new MainViewModel(Store, Store, Store, Store, Store, Store, TestHost.Auth, TestHost.Holds, TestHost.Stickers, Store);
+        var vm = new MainViewModel(Store, Store, Store, Store, Store, Store, TestHost.Auth, TestHost.Holds, TestHost.Stickers);
         vm.ReloadMenu();
         Assert.DoesNotContain(vm.CategoryList, c => c.Id == empty.Id);
         Assert.Contains(vm.CategoryList, c => c.Id == _pizzas.Id);

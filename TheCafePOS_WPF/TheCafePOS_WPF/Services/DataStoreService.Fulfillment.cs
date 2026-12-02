@@ -10,6 +10,24 @@ public partial class DataStoreService
         try { Draft = draft; _db.WritePair("store", Snapshot(), "held-orders", held.ToList()); }
         catch { Draft = before; throw; }
     }
+    private static readonly string[] FinishedService = { "Đã giao", "Dừng phục vụ", "Legacy" };
+    private static bool StillMaking(Order o) => o.Items.Any(i => i.ReadyQuantity < i.Quantity);
+
+    /// <summary>Orders of the day still to make or hand over, first paid first (order number breaks ties).</summary>
+    public List<Order> BarQueue(DateTime day) => CompletedOrders
+        .Where(o => !o.IsCancelled && !FinishedService.Contains(o.FulfillmentStatus) && o.CreatedAt.Date == day.Date)
+        .OrderBy(o => o.CreatedAt).ThenBy(o => o.DailyOrderNumber).ToList();
+
+    /// <summary>The oldest order with drinks not made yet: what the bar should start on.</summary>
+    public Order? NextToMake(DateTime day) => BarQueue(day).FirstOrDefault(StillMaking);
+
+    /// <summary>An older order of the same day still being made, so the bar can be reminded; null when this one is next.</summary>
+    public Order? OlderStillMaking(string orderId)
+    {
+        var order = CompletedOrders.Single(o => o.Id == orderId);
+        return BarQueue(order.CreatedAt).TakeWhile(o => o.Id != orderId).FirstOrDefault(StillMaking);
+    }
+
     public void UpdateFulfillment(string orderId, string action, string? lineId = null, string reason = "")
     {
         _auth.RequireSignedIn();

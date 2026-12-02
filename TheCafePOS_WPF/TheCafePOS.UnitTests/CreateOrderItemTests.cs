@@ -79,4 +79,16 @@ public class CreateOrderItemTests
         Assert.That(item.Note, Is.EqualTo("Ít đá"));
         Assert.That(item.UnitPrice, Is.EqualTo(55000));
     }
+
+    [TestCase(TestName = "UTCID16")]
+    public void Item_without_sizes_has_no_surcharge()
+    {
+        // Bánh mì que 25.000đ is a retail item, so it has no size.
+        var bread = new Product { Id = "banhmi", Name = "Bánh mì que", BasePrice = 25000, IsRetailItem = true };
+        var item = OrderConfigurationService.Create(bread, "", 50, 100, 1, Toppings(""), "", _menu);
+        Assert.That(item.Size, Is.Empty);
+        Assert.That(item.SizeExtraPrice, Is.EqualTo(0));
+        Assert.That(item.UnitPrice, Is.EqualTo(25000));
+        Assert.That(item.TotalPrice, Is.EqualTo(25000));
+    }
 }

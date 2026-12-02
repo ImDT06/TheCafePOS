@@ -1,5 +1,6 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using TheCafePOS_WPF.Core;
 using TheCafePOS_WPF.Models;
 using TheCafePOS_WPF.Services;
@@ -7,6 +8,7 @@ using TheCafePOS_WPF.Services.Interfaces;
 
 namespace TheCafePOS_WPF.Views.Dialogs;
 
+// Packaging stock: one list; receiving and counting are a button on each row, rarer actions sit under ⋯.
 public partial class PackagingStatusModal : Window
 {
     private readonly IInventoryService _inventory;
@@ -16,97 +18,145 @@ public partial class PackagingStatusModal : Window
         _inventory = inventory;
         _auth = auth;
         InitializeComponent();
-        Editor.Visibility = _auth.IsManager ? Visibility.Visible : Visibility.Collapsed;
-        ManageTab.Visibility = Editor.Visibility;
-        if (!_auth.IsManager) PermissionNote.Text = "Nhân viên được xem kho và lịch sử. Chủ quán mới được nhập kho, kiểm kê hoặc điều chỉnh.";
+        // Cashiers may look at stock and its history; only the owner changes it.
+        if (!_auth.IsManager) { BtnNew.Visibility = Visibility.Collapsed; ActionsColumn.Visibility = Visibility.Collapsed; Status.Text = "Chủ quán mới được nhập kho, kiểm kê hoặc sửa bao bì."; }
         Refresh();
-        Loaded += (_, _) => Refresh(); // stock may have changed through purchasing while this sat in a tab
+        Loaded += (_, _) => Refresh(); // checkouts may have used cups while this sat in a tab
     }
-    private void Refresh(string? selectedId = null)
+
+    private Window Host => Embedded.HostOf(this);
+
+    private void Refresh()
     {
-        PackList.ItemsSource = _inventory.PackagingInventory.ToList();
         DgPackaging.ItemsSource = _inventory.PackagingInventory.ToList();
-        DgPackaging.SelectedItem = _inventory.PackagingInventory.FirstOrDefault(p => p.Id == selectedId) ?? _inventory.PackagingInventory.FirstOrDefault();
-        Summary.Text = $"{_inventory.PackagingInventory.Count} loại bao bì • {_inventory.PackagingInventory.Count(p => p.IsLowStock)} loại chạm ngưỡng cảnh báo (tô vàng)";
-        RefreshHistory(); UpdatePreview();
+        int low = _inventory.PackagingInventory.Count(p => p.IsLowStock);
+        Summary.Text = $"{_inventory.PackagingInventory.Count} loại bao bì" + (low > 0 ? $" • {low} loại sắp hết (tô vàng)" : " • đủ hàng");
     }
-    private void RefreshHistory()
+
+    private static PackagingItem Row(object sender) => (PackagingItem)((FrameworkElement)sender).DataContext;
+
+    private void Receive_Click(object sender, RoutedEventArgs e) => ChangeStock(Row(sender), "Nhập kho");
+    private void Count_Click(object sender, RoutedEventArgs e) => ChangeStock(Row(sender), "Kiểm kê");
+
+    private void More_Click(object sender, RoutedEventArgs e)
     {
-        if (History == null || OnlySelected == null) return;
-        var id = (DgPackaging.SelectedItem as PackagingItem)?.Id;
-        History.ItemsSource = _inventory.StockMovements.Where(m => OnlySelected.IsChecked != true || m.PackagingId == id).OrderByDescending(m => m.CreatedAt).ToList();
+        var item = Row(sender);
+        var menu = new ContextMenu { PlacementTarget = (UIElement)sender, Placement = PlacementMode.Bottom };
+        void Add(string text, Action action) { var mi = new MenuItem { Header = text }; mi.Click += (_, _) => action(); menu.Items.Add(mi); }
+        Add("Báo hao hụt (hỏng, mất)…", () => ChangeStock(item, DataStoreService.WasteMovement));
+        Add("Điều chỉnh tăng / giảm…", () => ChangeStock(item, "Điều chỉnh"));
+        menu.Items.Add(new Separator());
+        Add("Xem lịch sử", () => ShowHistory(item));
+        Add("Sửa tên, đơn vị, ngưỡng…", () => EditPack(item));
+        Add("Xóa bao bì", () => DeletePack(item));
+        menu.IsOpen = true;
     }
-    private void UpdatePreview()
+
+    // One small dialog per action, worded for what the owner is doing; the stock rules stay in UpdateStock.
+    private void ChangeStock(PackagingItem item, string operation)
     {
-        if (Preview == null || Quantity == null || Operation == null || DgPackaging == null) return;
-        Preview.Text = "";
-        Core.TouchInput.SetAllowNegative(Quantity, (Operation.SelectedItem as ComboBoxItem)?.Content?.ToString() == "Điều chỉnh");
-        Core.TouchInput.SetUnit(Quantity, (DgPackaging.SelectedItem as PackagingItem)?.Unit ?? "đơn vị");
-        if (DgPackaging.SelectedItem is not PackagingItem item || !int.TryParse(Quantity.Text, out var quantity)) return;
-        long after = ((ComboBoxItem)Operation.SelectedItem).Content.ToString() switch { "Kiểm kê" => quantity, "Hao hụt" => (long)item.StockQuantity - quantity, _ => (long)item.StockQuantity + quantity };
-        Preview.Text = $"Tồn: {item.StockQuantity} → {after} ({after - item.StockQuantity:+0;-0;0})";
-    }
-    private void PackagingSelected(object sender, SelectionChangedEventArgs e) { RefreshHistory(); UpdatePreview(); }
-    private void PreviewChanged(object sender, RoutedEventArgs e) => UpdatePreview();
-    private void HistoryFilterChanged(object sender, RoutedEventArgs e) => RefreshHistory();
-    private void SaveStock_Click(object sender, RoutedEventArgs e)
-    {
-        var id = (DgPackaging.SelectedItem as PackagingItem)?.Id;
-        try
+        var (title, label, reasonDefault, allowNegative) = operation switch
         {
-            if (id is null) throw new InvalidOperationException("Vui lòng chọn bao bì.");
-            if (!int.TryParse(Quantity.Text, out int quantity)) throw new InvalidOperationException("Số lượng phải là số nguyên hợp lệ.");
-            _inventory.UpdateStock(id, ((ComboBoxItem)Operation.SelectedItem).Content.ToString()!, quantity, Reason.Text);
-            Quantity.Clear(); Reason.Clear(); Status.Text = "Đã lưu tồn kho và lịch sử thay đổi.";
-        }
-        catch (Exception ex) { Status.Text = ex.Message; }
-        Refresh(id);
-    }
-    private void BtnClose_Click(object sender, RoutedEventArgs e) => Close();
-    private void PackList_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (PackList.SelectedItem is not PackagingItem p) return;
-        PackName.Text = p.Name;
-        PackUnit.Text = p.Unit;
-        PackWarning.Text = p.WarningThreshold.ToString();
-        SavePack.Content = "Cập nhật bao bì";
-    }
-    private void NewPack_Click(object sender, RoutedEventArgs e)
-    {
-        PackList.SelectedItem = null;
-        PackName.Clear();
-        PackUnit.Clear();
-        PackWarning.Clear();
-        SavePack.Content = "Thêm bao bì";
-    }
-    private void SavePack_Click(object sender, RoutedEventArgs e)
-    {
-        try
+            "Nhập kho" => ("Nhập thêm", "Số lượng nhập thêm", "Nhập hàng", false),
+            "Kiểm kê" => ("Kiểm kê", "Số đếm được thực tế", "Kiểm kê định kỳ", false),
+            "Điều chỉnh" => ("Điều chỉnh", "Số tăng (+) hoặc giảm (−)", "", true),
+            _ => ("Báo hao hụt", "Số bị hỏng / mất", "", false)
+        };
+        var w = PosUi.Dialog(Host, $"{title}: {item.Name}", 420);
+        var qty = new TextBox { FontSize = 22, Padding = new Thickness(8), Margin = new Thickness(0, 4, 0, 6) };
+        TouchInput.SetNumeric(qty, true); TouchInput.SetAllowNegative(qty, allowNegative); TouchInput.SetUnit(qty, item.Unit); TouchInput.SetLabel(qty, label);
+        var preview = PosUi.Text($"Đang có: {item.StockQuantity:N0} {item.Unit}", 14, true, PosUi.Muted);
+        var reason = new TextBox { Text = reasonDefault, Padding = new Thickness(6), Margin = new Thickness(0, 4, 0, 6), MaxLength = 300 };
+        var error = PosUi.Text("", 13, color: PosUi.Danger);
+        qty.TextChanged += (_, _) =>
         {
-            if (string.IsNullOrWhiteSpace(PackName.Text)) throw FieldError.Mark(PackName, "Nhập tên bao bì.");
-            if (string.IsNullOrWhiteSpace(PackUnit.Text)) throw FieldError.Mark(PackUnit, "Nhập đơn vị tính.");
-            if (!int.TryParse(PackWarning.Text, out var warning) || warning < 0) throw FieldError.Mark(PackWarning, "Ngưỡng cảnh báo phải là số nguyên không âm.");
-            var id = (PackList.SelectedItem as PackagingItem)?.Id ?? Guid.NewGuid().ToString();
-            _inventory.SavePackagingItem(new PackagingItem { Id = id, Name = PackName.Text, Unit = PackUnit.Text, WarningThreshold = warning });
-            Refresh(id);
-            NewPack_Click(sender, e);
-            Status.Text = ""; Toast.Show(Core.Embedded.HostOf(this), "Đã lưu bao bì. Dùng tab Tồn kho để nhập số lượng.");
-        }
-        catch (Exception ex) { Status.Text = ex.Message; }
-    }
-    private void DeletePack_Click(object sender, RoutedEventArgs e)
-    {
-        if (PackList.SelectedItem is not PackagingItem p) { Status.Text = "Chọn bao bì trước."; return; }
-        if (MessageBox.Show(Core.Embedded.HostOf(this), $"Xóa bao bì {p.Name}?", "Xóa bao bì", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes)
+            if (!int.TryParse(qty.Text, out var n)) { preview.Text = $"Đang có: {item.StockQuantity:N0} {item.Unit}"; return; }
+            long after = operation switch { "Kiểm kê" => n, "Hao hụt" => (long)item.StockQuantity - n, _ => (long)item.StockQuantity + n };
+            preview.Text = $"Tồn: {item.StockQuantity:N0} → {after:N0} {item.Unit}";
+        };
+        var ok = PosUi.Button("Lưu", (_, _) =>
         {
             try
             {
-                _inventory.DeletePackagingItem(p.Id);
-                Status.Text = ""; Toast.Show(Core.Embedded.HostOf(this), "Đã xóa bao bì.");
-                Refresh();
-                NewPack_Click(sender, e);
+                if (!int.TryParse(qty.Text, out var n)) throw FieldError.Mark(qty, "Nhập số nguyên.");
+                _inventory.UpdateStock(item.Id, operation, n, reason.Text);
+                w.DialogResult = true;
             }
-            catch (Exception ex) { Status.Text = ex.Message; }
-        }
+            catch (InvalidOperationException ex) { error.Text = ex.Message; }
+        }, "PrimaryButton");
+        ok.IsDefault = true;
+        var actions = new UniformGrid { Columns = 2, Margin = new Thickness(-4, 10, -4, 0), Children = { PosUi.Button("Hủy", (_, _) => w.DialogResult = false), ok } };
+        w.Content = new StackPanel { Margin = new Thickness(20), Children = { PosUi.Text($"{title}: {item.Name}", 20, true), new Border { Height = 8 }, PosUi.Text(label), qty, preview, new Border { Height = 8 }, PosUi.Text("Ghi chú (bắt buộc)"), reason, error, actions } };
+        w.Loaded += (_, _) => qty.Focus();
+        if (w.ShowDialog() != true) return;
+        Refresh();
+        Toast.Show(Host, $"Đã lưu: {item.Name}.");
     }
+
+    private void ShowHistory(PackagingItem? item)
+    {
+        var w = PosUi.Dialog(Host, item is null ? "Lịch sử nhập / xuất bao bì" : $"Lịch sử: {item.Name}", 900);
+        w.SizeToContent = SizeToContent.Manual; w.Height = 560; w.ResizeMode = ResizeMode.CanResize;
+        var grid = new DataGrid { IsReadOnly = true, AutoGenerateColumns = false, CanUserAddRows = false, HeadersVisibility = DataGridHeadersVisibility.Column };
+        EmptyState.SetText(grid, "Chưa có thay đổi nào");
+        foreach (var (header, path, width, format) in new (string, string, double, string?)[]
+        {
+            ("Thời gian", "CreatedAt", 140, "dd/MM/yyyy HH:mm"), ("Bao bì", "PackagingName", 150, null), ("Loại", "Type", 100, null),
+            ("Thay đổi", "Change", 80, "+#,0;-#,0;0"), ("Còn lại", "After", 80, "N0"), ("Người làm", "Operator", 100, null), ("Ghi chú", "Reason", double.NaN, null)
+        })
+        {
+            var binding = new System.Windows.Data.Binding(path) { StringFormat = format };
+            grid.Columns.Add(new DataGridTextColumn { Header = header, Binding = binding, Width = double.IsNaN(width) ? new DataGridLength(1, DataGridLengthUnitType.Star) : new DataGridLength(width) });
+        }
+        grid.ItemsSource = _inventory.StockMovements.Where(m => item is null || m.PackagingId == item.Id).OrderByDescending(m => m.CreatedAt).ToList();
+        var close = PosUi.Button("Đóng", (_, _) => w.Close(), minHeight: 40);
+        close.HorizontalAlignment = HorizontalAlignment.Right; close.Width = 110;
+        var root = new DockPanel { Margin = new Thickness(16) };
+        DockPanel.SetDock(close, Dock.Bottom);
+        root.Children.Add(close); root.Children.Add(grid);
+        w.Content = root;
+        w.ShowDialog();
+    }
+
+    private void EditPack(PackagingItem? existing)
+    {
+        var w = PosUi.Dialog(Host, existing is null ? "Thêm bao bì" : $"Sửa bao bì: {existing.Name}", 420);
+        TextBox Box(string text) => new() { Text = text, Padding = new Thickness(6), Margin = new Thickness(0, 4, 0, 8) };
+        var name = Box(existing?.Name ?? ""); var unit = Box(existing?.Unit ?? "Cái"); var warning = Box(existing?.WarningThreshold.ToString() ?? "50");
+        TouchInput.SetNumeric(warning, true);
+        var error = PosUi.Text("", 13, color: PosUi.Danger);
+        var ok = PosUi.Button(existing is null ? "Thêm" : "Lưu", (_, _) =>
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(name.Text)) throw FieldError.Mark(name, "Nhập tên bao bì.");
+                if (string.IsNullOrWhiteSpace(unit.Text)) throw FieldError.Mark(unit, "Nhập đơn vị tính.");
+                if (!int.TryParse(warning.Text, out var t) || t < 0) throw FieldError.Mark(warning, "Ngưỡng cảnh báo phải là số nguyên không âm.");
+                _inventory.SavePackagingItem(new PackagingItem { Id = existing?.Id ?? Guid.NewGuid().ToString(), Name = name.Text, Unit = unit.Text, WarningThreshold = t });
+                w.DialogResult = true;
+            }
+            catch (InvalidOperationException ex) { error.Text = ex.Message; }
+        }, "PrimaryButton");
+        ok.IsDefault = true;
+        var actions = new UniformGrid { Columns = 2, Margin = new Thickness(-4, 10, -4, 0), Children = { PosUi.Button("Hủy", (_, _) => w.DialogResult = false), ok } };
+        w.Content = new StackPanel { Margin = new Thickness(20), Children = {
+            PosUi.Text(existing is null ? "Thêm bao bì" : "Sửa bao bì", 20, true),
+            PosUi.Text(existing is null ? "Thêm xong, bấm Nhập thêm để nhập số lượng ban đầu." : "Số lượng tồn đổi bằng Nhập thêm hoặc Kiểm kê.", 13, color: PosUi.Muted),
+            new Border { Height = 8 }, PosUi.Text("Tên bao bì"), name, PosUi.Text("Đơn vị tính"), unit, PosUi.Text("Cảnh báo khi tồn ≤"), warning, error, actions } };
+        w.Loaded += (_, _) => name.Focus();
+        if (w.ShowDialog() != true) return;
+        Refresh();
+        Toast.Show(Host, existing is null ? "Đã thêm bao bì. Bấm Nhập thêm để nhập số lượng." : "Đã lưu bao bì.");
+    }
+
+    private void DeletePack(PackagingItem item)
+    {
+        if (MessageBox.Show(Host, $"Xóa bao bì {item.Name}?", "Xóa bao bì", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        try { _inventory.DeletePackagingItem(item.Id); Refresh(); Toast.Show(Host, "Đã xóa bao bì."); }
+        catch (InvalidOperationException ex) { Toast.Show(Host, ex.Message, true); }
+    }
+
+    private void NewPack_Click(object sender, RoutedEventArgs e) => EditPack(null);
+    private void AllHistory_Click(object sender, RoutedEventArgs e) => ShowHistory(null);
+    private void BtnClose_Click(object sender, RoutedEventArgs e) => Close();
 }

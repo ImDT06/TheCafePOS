@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
@@ -26,6 +26,7 @@ public partial class LoginWindow : Window
             Welcome.Text = "Thiết lập quán";
             FormTitle.Text = "Tạo tài khoản chủ quán";
             Heading.Text = "Lần đầu sử dụng: tạo tài khoản chủ quán. Mật khẩu tối thiểu 8 ký tự.";
+            Heading.Visibility = Visibility.Visible;
             Confirmation.Visibility = Visibility.Visible;
             FormFields.Height = double.NaN; // the extra confirm box needs room; there is no mode switch to keep steady
             ForgotPassword.Visibility = Visibility.Collapsed;
@@ -74,6 +75,17 @@ public partial class LoginWindow : Window
     }
 
     private void Input_Changed(object sender, RoutedEventArgs e) => ShowError("");
+
+    private void PinKey_Click(object sender, RoutedEventArgs e)
+    {
+        string key = (string)((FrameworkElement)sender).Tag;
+        string pin = Pin.Password;
+        pin = key switch { "clear" => "", "back" => pin.Length > 0 ? pin[..^1] : pin, _ => pin.Length < Pin.MaxLength ? pin + key : pin };
+        Pin.Password = pin; // raises PasswordChanged, so the sign-in button updates as when typing
+        Pin.Focus();
+        // Setting Password puts the caret back at the start; PasswordBox only exposes moving it through its private Select.
+        typeof(System.Windows.Controls.PasswordBox).GetMethod("Select", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.Invoke(Pin, new object[] { pin.Length, 0 });
+    }
 
     private void ModePin_Checked(object sender, RoutedEventArgs e)
     {

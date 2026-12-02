@@ -8,7 +8,7 @@
  <!-- Material Design 3 controls; this file only adds touch sizing (48px targets) and the shop palette. -->
  <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignOutlinedButton}">
   <Setter Property="Height" Value="Auto"/><Setter Property="MinHeight" Value="48"/><Setter Property="MinWidth" Value="48"/><Setter Property="Padding" Value="12,8"/>
-  <Setter Property="FontSize" Value="14"/><Setter Property="FontWeight" Value="SemiBold"/>
+  <Setter Property="FontSize" Value="16"/><Setter Property="FontWeight" Value="SemiBold"/>
   <Setter Property="Background" Value="{StaticResource PosSurface}"/><Setter Property="Foreground" Value="{StaticResource PosInk}"/><Setter Property="BorderBrush" Value="{StaticResource PosBorderStrong}"/>
   <Setter Property="md:ButtonAssist.CornerRadius" Value="8"/><Setter Property="md:RippleAssist.Feedback" Value="{StaticResource PosAccent}"/>
   <!-- MD's outlined template floods the button with the primary colour on hover, which hides dark text on our light buttons.
@@ -34,20 +34,32 @@
  <Style x:Key="ProductTile" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
   <Setter Property="Margin" Value="6"/><Setter Property="Padding" Value="0"/><Setter Property="Background" Value="{StaticResource PosSurface}"/><Setter Property="BorderBrush" Value="{StaticResource PosBorder}"/>
   <Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="VerticalContentAlignment" Value="Stretch"/>
+  <Setter Property="FocusVisualStyle" Value="{x:Null}"/><Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
+  <Setter Property="RenderTransform"><Setter.Value><TransformGroup><ScaleTransform/><TranslateTransform/></TransformGroup></Setter.Value></Setter>
+  <!-- Hover lifts the card, a press sinks it under a soft tint; every layer follows the rounded corners. -->
   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
    <Grid>
     <Border x:Name="Surface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="12" Effect="{StaticResource TileShadow}"/>
-    <md:Ripple Content="{TemplateBinding Content}" Focusable="False" Feedback="{StaticResource PosAccent}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" ClipToBounds="True"/>
+    <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+    <Border x:Name="Tint" CornerRadius="12" Background="{StaticResource PosAccent}" Opacity="0" IsHitTestVisible="False"/>
+    <Border x:Name="Outline" CornerRadius="12" BorderBrush="Transparent" BorderThickness="2" IsHitTestVisible="False"/>
    </Grid>
    <ControlTemplate.Triggers>
-    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource PosAccent}"/><Setter TargetName="Surface" Property="Effect" Value="{StaticResource TileShadowRaised}"/></Trigger>
-    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource PosAccent}"/><Setter TargetName="Surface" Property="BorderThickness" Value="2"/></Trigger>
-    <Trigger Property="IsPressed" Value="True"><Setter TargetName="Surface" Property="Effect" Value="{StaticResource TileShadow}"/></Trigger>
+    <Trigger Property="IsMouseOver" Value="True">
+     <Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource PosAccent}"/><Setter TargetName="Surface" Property="Effect" Value="{StaticResource TileShadowRaised}"/>
+     <Setter TargetName="Tint" Property="Opacity" Value="0.04"/>
+     <Setter Property="RenderTransform"><Setter.Value><TransformGroup><ScaleTransform/><TranslateTransform Y="-2"/></TransformGroup></Setter.Value></Setter>
+    </Trigger>
+    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Outline" Property="BorderBrush" Value="{StaticResource PosAccent}"/></Trigger>
+    <Trigger Property="IsPressed" Value="True">
+     <Setter TargetName="Surface" Property="Effect" Value="{StaticResource TileShadow}"/><Setter TargetName="Tint" Property="Opacity" Value="0.10"/>
+     <Setter Property="RenderTransform"><Setter.Value><TransformGroup><ScaleTransform ScaleX="0.97" ScaleY="0.97"/><TranslateTransform/></TransformGroup></Setter.Value></Setter>
+    </Trigger>
    </ControlTemplate.Triggers>
   </ControlTemplate></Setter.Value></Setter>
  </Style>
  <Style TargetType="TextBox" BasedOn="{StaticResource MaterialDesignOutlinedTextBox}">
-  <Setter Property="MinHeight" Value="48"/><Setter Property="FontSize" Value="15"/><Setter Property="Padding" Value="12,10"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+  <Setter Property="MinHeight" Value="48"/><Setter Property="FontSize" Value="16"/><Setter Property="Padding" Value="12,10"/><Setter Property="VerticalContentAlignment" Value="Center"/>
   <Setter Property="Background" Value="{StaticResource PosSurface}"/><Setter Property="BorderBrush" Value="{StaticResource PosBorderStrong}"/><Setter Property="md:TextFieldAssist.TextFieldCornerRadius" Value="8"/><Setter Property="md:HintAssist.Background" Value="{StaticResource PosSurface}"/><Setter Property="md:TextFieldAssist.OutlinedBorderActiveThickness" Value="1"/>
   <Style.Triggers>
    <!-- Money/quantity fields keep an explicit keypad button for touch screens. -->
@@ -56,16 +68,16 @@
  </Style>
  <!-- Reveal variant: same outlined field plus an eye button to show what was typed. -->
  <Style TargetType="PasswordBox" BasedOn="{StaticResource MaterialDesignOutlinedRevealPasswordBox}"><Setter Property="MinHeight" Value="48"/><Setter Property="FontSize" Value="16"/><Setter Property="Padding" Value="12,10"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Background" Value="{StaticResource PosSurface}"/><Setter Property="BorderBrush" Value="{StaticResource PosBorderStrong}"/><Setter Property="md:TextFieldAssist.TextFieldCornerRadius" Value="8"/><Setter Property="md:HintAssist.Background" Value="{StaticResource PosSurface}"/><Setter Property="md:TextFieldAssist.OutlinedBorderActiveThickness" Value="1"/></Style>
- <Style TargetType="ComboBox" BasedOn="{StaticResource MaterialDesignOutlinedComboBox}"><Setter Property="MinHeight" Value="48"/><Setter Property="FontSize" Value="14"/><Setter Property="Padding" Value="12,10"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Background" Value="{StaticResource PosSurface}"/><Setter Property="BorderBrush" Value="{StaticResource PosBorderStrong}"/><Setter Property="md:TextFieldAssist.TextFieldCornerRadius" Value="8"/><Setter Property="md:HintAssist.Background" Value="{StaticResource PosSurface}"/><Setter Property="md:TextFieldAssist.OutlinedBorderActiveThickness" Value="1"/><Setter Property="ScrollViewer.PanningMode" Value="VerticalOnly"/></Style>
+ <Style TargetType="ComboBox" BasedOn="{StaticResource MaterialDesignOutlinedComboBox}"><Setter Property="MinHeight" Value="48"/><Setter Property="FontSize" Value="16"/><Setter Property="Padding" Value="12,10"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Background" Value="{StaticResource PosSurface}"/><Setter Property="BorderBrush" Value="{StaticResource PosBorderStrong}"/><Setter Property="md:TextFieldAssist.TextFieldCornerRadius" Value="8"/><Setter Property="md:HintAssist.Background" Value="{StaticResource PosSurface}"/><Setter Property="md:TextFieldAssist.OutlinedBorderActiveThickness" Value="1"/><Setter Property="ScrollViewer.PanningMode" Value="VerticalOnly"/></Style>
  <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}"><Setter Property="MinHeight" Value="48"/><Setter Property="Padding" Value="12,8"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
- <Style TargetType="CheckBox" BasedOn="{StaticResource MaterialDesignCheckBox}"><Setter Property="MinHeight" Value="48"/><Setter Property="FontSize" Value="14"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
- <Style TargetType="RadioButton" BasedOn="{StaticResource MaterialDesignRadioButton}"><Setter Property="MinHeight" Value="48"/><Setter Property="FontSize" Value="14"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
- <Style TargetType="DataGrid" BasedOn="{StaticResource MaterialDesignDataGrid}"><Setter Property="Background" Value="{StaticResource PosSurface}"/><Setter Property="BorderBrush" Value="{StaticResource PosBorder}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="GridLinesVisibility" Value="Horizontal"/><Setter Property="HorizontalGridLinesBrush" Value="{StaticResource PosBorder}"/><Setter Property="HeadersVisibility" Value="Column"/><Setter Property="CanUserResizeRows" Value="False"/><Setter Property="RowHeight" Value="52"/><Setter Property="ColumnHeaderHeight" Value="48"/><Setter Property="FontSize" Value="14"/><Setter Property="CanUserAddRows" Value="False"/><Setter Property="SelectionMode" Value="Single"/><Setter Property="ScrollViewer.PanningMode" Value="Both"/><Setter Property="EnableRowVirtualization" Value="True"/></Style>
+ <Style TargetType="CheckBox" BasedOn="{StaticResource MaterialDesignCheckBox}"><Setter Property="MinHeight" Value="48"/><Setter Property="FontSize" Value="16"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+ <Style TargetType="RadioButton" BasedOn="{StaticResource MaterialDesignRadioButton}"><Setter Property="MinHeight" Value="48"/><Setter Property="FontSize" Value="16"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+ <Style TargetType="DataGrid" BasedOn="{StaticResource MaterialDesignDataGrid}"><Setter Property="Background" Value="{StaticResource PosSurface}"/><Setter Property="BorderBrush" Value="{StaticResource PosBorder}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="GridLinesVisibility" Value="Horizontal"/><Setter Property="HorizontalGridLinesBrush" Value="{StaticResource PosBorder}"/><Setter Property="HeadersVisibility" Value="Column"/><Setter Property="CanUserResizeRows" Value="False"/><Setter Property="RowHeight" Value="52"/><Setter Property="ColumnHeaderHeight" Value="48"/><Setter Property="FontSize" Value="16"/><Setter Property="CanUserAddRows" Value="False"/><Setter Property="SelectionMode" Value="Single"/><Setter Property="ScrollViewer.PanningMode" Value="Both"/><Setter Property="EnableRowVirtualization" Value="True"/></Style>
  <Style TargetType="ListBox" BasedOn="{StaticResource MaterialDesignListBox}"><Setter Property="ScrollViewer.PanningMode" Value="VerticalOnly"/><Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/></Style>
  <Style TargetType="ListView" BasedOn="{StaticResource MaterialDesignListView}"><Setter Property="ScrollViewer.PanningMode" Value="Both"/></Style>
- <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Type ListViewItem}}"><Setter Property="MinHeight" Value="52"/><Setter Property="FontSize" Value="14"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+ <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Type ListViewItem}}"><Setter Property="MinHeight" Value="52"/><Setter Property="FontSize" Value="16"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
  <Style TargetType="ScrollViewer" BasedOn="{StaticResource MaterialDesignScrollViewer}"><Setter Property="PanningMode" Value="VerticalOnly"/></Style>
- <Style TargetType="DatePicker" BasedOn="{StaticResource MaterialDesignOutlinedDatePicker}"><Setter Property="MinHeight" Value="48"/><Setter Property="Padding" Value="12,4"/><Setter Property="Background" Value="{StaticResource PosSurface}"/><Setter Property="BorderBrush" Value="{StaticResource PosBorderStrong}"/><Setter Property="FontSize" Value="14"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="md:TextFieldAssist.TextFieldCornerRadius" Value="8"/><Setter Property="md:HintAssist.Background" Value="{StaticResource PosSurface}"/><Setter Property="md:TextFieldAssist.OutlinedBorderActiveThickness" Value="1"/></Style>
+ <Style TargetType="DatePicker" BasedOn="{StaticResource MaterialDesignOutlinedDatePicker}"><Setter Property="MinHeight" Value="48"/><Setter Property="Padding" Value="12,4"/><Setter Property="Background" Value="{StaticResource PosSurface}"/><Setter Property="BorderBrush" Value="{StaticResource PosBorderStrong}"/><Setter Property="FontSize" Value="16"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="md:TextFieldAssist.TextFieldCornerRadius" Value="8"/><Setter Property="md:HintAssist.Background" Value="{StaticResource PosSurface}"/><Setter Property="md:TextFieldAssist.OutlinedBorderActiveThickness" Value="1"/></Style>
  <Style TargetType="ScrollBar" BasedOn="{StaticResource MaterialDesignScrollBarMinimal}"/>
  <Style TargetType="ToolTip" BasedOn="{StaticResource MaterialDesignToolTip}"><Setter Property="FontSize" Value="13"/></Style>
 </ResourceDictionary>

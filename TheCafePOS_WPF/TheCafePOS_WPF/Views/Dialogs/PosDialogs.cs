@@ -47,7 +47,7 @@ public sealed class DiscountModal
         var amount = new TextBox { Text = current > 0 ? current.ToString("0") : "", FontSize = 20, Margin = new Thickness(0, 8, 0, 10) };
         TouchInput.SetNumeric(amount, true);
         MaterialDesignThemes.Wpf.HintAssist.SetHint(amount, "Số tiền giảm (đồng)");
-        var reason = new ComboBox { IsEditable = true, Text = currentReason, FontSize = 16, Margin = new Thickness(0, 4, 0, 4), ItemsSource = new[] { "Khách quen", "Khuyến mãi khai trương", "Bù món lỗi / chờ lâu", "Nhân viên", "Voucher" } };
+        var reason = new ComboBox { IsEditable = true, Text = currentReason, FontSize = 16, Margin = new Thickness(0, 4, 0, 4), ItemsSource = new[] { "Khách quen", "Khuyến mãi khai trương", "Bù món lỗi / chờ lâu", "Nhân viên" } };
         MaterialDesignThemes.Wpf.HintAssist.SetHint(reason, "Lý do giảm giá");
         var preview = PosUi.Text("", 15, true, PosUi.Money);
         void Update()
@@ -90,63 +90,94 @@ public sealed class DiscountModal
 public sealed class CustomerModal
 {
     private readonly ICustomerService _customers;
+    private readonly IStoreSettingsService _settings;
 
-    public CustomerModal(ICustomerService customers)
+    public CustomerModal(ICustomerService customers, IStoreSettingsService settings)
     {
         _customers = customers;
+        _settings = settings;
     }
     public string Phone { get; private set; } = "";
-    public int RedeemPoints { get; private set; }
 
-    // Look up or register a member by phone, then optionally redeem points (1 điểm = 1.000đ).
-    public bool Show(Window owner, decimal payableBeforePoints, string currentPhone, int currentRedeem)
+    // Asked at every counter checkout, so the common answer ("no") is one Enter and a member is phone + Enter.
+    // The reward is applied by itself once they have enough drinks stamped.
+    public bool Show(Window owner, string currentPhone)
     {
-        var w = PosUi.Dialog(owner, "Khách hàng thành viên", 480);
-        var phone = new TextBox { Text = currentPhone, FontSize = 22, Padding = new Thickness(8), Margin = new Thickness(0, 4, 0, 8) };
-        TouchInput.SetNumeric(phone, true);
+        var shop = _settings.Settings;
+        var w = PosUi.Dialog(owner, "Tích ly", 460);
+        var phone = new TextBox { Text = currentPhone, FontSize = 26, Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0, 4, 0, 8), MaxLength = 13 };
+        MaterialDesignThemes.Wpf.HintAssist.SetHint(phone, "Số điện thoại khách");
         var name = new TextBox { FontSize = 16, Padding = new Thickness(6), Margin = new Thickness(0, 4, 0, 8) };
-        var info = PosUi.Text("Nhập số điện thoại để tìm hoặc đăng ký.", 14, color: PosUi.Muted);
-        var redeem = new TextBox { Text = currentRedeem > 0 ? currentRedeem.ToString() : "", FontSize = 18, Padding = new Thickness(6), Margin = new Thickness(0, 4, 0, 8) };
-        TouchInput.SetNumeric(redeem, true);
-        var registerPanel = new StackPanel { Visibility = Visibility.Collapsed, Children = { PosUi.Text("Tên khách (không bắt buộc)"), name } };
-        var redeemPanel = new StackPanel { Visibility = Visibility.Collapsed };
-        int maxRedeem = 0;
+        MaterialDesignThemes.Wpf.HintAssist.SetHint(name, "Tên khách (không bắt buộc)");
+        var registerPanel = new StackPanel { Visibility = Visibility.Collapsed, Children = { name } };
+        var info = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed, Background = Palette.AccentSoft };
+        var infoText = PosUi.Text("", 16, true, PosUi.Accent);
+        info.Child = infoText;
+        var error = PosUi.Text("", 13, color: PosUi.Danger);
         Customer? member = null;
+        Button? primary = null;
         void Lookup()
         {
             member = _customers.FindCustomer(phone.Text);
-            bool valid = phone.Text.Count(char.IsDigit) >= 10;
+            int digits = phone.Text.Count(char.IsDigit);
+            bool valid = digits >= 10;
             registerPanel.Visibility = valid && member is null ? Visibility.Visible : Visibility.Collapsed;
-            redeemPanel.Visibility = member is { Points: > 0 } ? Visibility.Visible : Visibility.Collapsed;
-            maxRedeem = member is null ? 0 : (int)Math.Min(member.Points, Math.Floor((payableBeforePoints - 1000) / DataStoreService.PointValue));
-            info.Text = member is not null ? $"{member.Name}, hạng {member.Tier}: {member.Points} điểm, {member.VisitCount} lần mua"
-                : valid ? "Chưa là thành viên — bấm Đăng ký để tích điểm từ đơn này." : "Nhập số điện thoại để tìm hoặc đăng ký.";
-            info.Foreground = member is null ? PosUi.Muted : PosUi.Accent;
+            info.Visibility = valid ? Visibility.Visible : Visibility.Collapsed;
+            infoText.Text = member is null ? "Khách mới — bấm Tích ly để đăng ký và tích từ đơn này."
+                : _customers.CanUseReward(member) ? $"{member.Name} · đủ {shop.StampsForReward} ly — đơn này được giảm {shop.StampRewardAmount:N0}đ"
+                : $"{member.Name} · đã tích {member.Stamps}/{shop.StampsForReward} ly";
+            error.Text = "";
+            if (primary is not null) primary.Content = digits == 0 ? "Không tích ly (Enter)" : "Tích ly (Enter)";
         }
         phone.TextChanged += (_, _) => Lookup();
-        var useAll = PosUi.Button("Dùng tối đa", (_, _) => redeem.Text = maxRedeem.ToString(), minHeight: 40);
-        redeemPanel.Children.Add(PosUi.Text("Đổi điểm (1 điểm = 1.000đ)"));
-        redeemPanel.Children.Add(new DockPanel { Children = { useAll, redeem } });
-        DockPanel.SetDock(useAll, Dock.Right);
-        var error = PosUi.Text("", 13, color: PosUi.Danger);
-        var actions = new UniformGrid { Columns = 3, Margin = new Thickness(-4, 12, -4, 0) };
-        actions.Children.Add(PosUi.Button("Bỏ khách", (_, _) => { Phone = ""; RedeemPoints = 0; w.DialogResult = true; }));
-        actions.Children.Add(PosUi.Button("Hủy", (_, _) => w.DialogResult = false));
-        var ok = PosUi.Button("Xong", (_, _) =>
+
+        // On-screen keypad so a touch till does not need a popup for every order.
+        var pad = new UniformGrid { Columns = 3, Margin = new Thickness(-3, 0, -3, 4) };
+        Button Key(string label, Action press)
+        {
+            var b = PosUi.Button(label, (_, _) => { press(); phone.Focus(); }, minHeight: 52);
+            b.Margin = new Thickness(3); b.FontSize = 20; b.Focusable = false;
+            return b;
+        }
+        // Keys work at the caret like a real keyboard: a digit replaces the selection, ⌫ deletes before the caret.
+        void Type(string digit)
+        {
+            if (phone.MaxLength > 0 && phone.Text.Length - phone.SelectionLength >= phone.MaxLength) return;
+            int at = phone.SelectionStart;
+            phone.SelectedText = digit;
+            phone.CaretIndex = at + digit.Length;
+        }
+        void Backspace()
+        {
+            if (phone.SelectionLength > 0) { phone.SelectedText = ""; return; }
+            int at = phone.CaretIndex;
+            if (at == 0) return;
+            phone.Text = phone.Text.Remove(at - 1, 1);
+            phone.CaretIndex = at - 1;
+        }
+        foreach (var d in "123456789") pad.Children.Add(Key(d.ToString(), () => Type(d.ToString())));
+        pad.Children.Add(Key("Xóa", () => phone.Clear()));
+        pad.Children.Add(Key("0", () => Type("0")));
+        pad.Children.Add(Key("⌫", Backspace));
+
+        var back = PosUi.Button("← Quay lại (Esc)", (_, _) => w.DialogResult = false, minHeight: 56);
+        back.IsCancel = true;
+        primary = PosUi.Button("Không tích ly (Enter)", (_, _) =>
         {
             try
             {
+                if (phone.Text.Count(char.IsDigit) == 0) { Phone = ""; w.DialogResult = true; return; }
                 member ??= registerPanel.IsVisible ? _customers.RegisterCustomer(phone.Text, name.Text) : throw FieldError.Mark(phone, "Số điện thoại phải gồm 10 chữ số.");
-                int points = 0;
-                if (redeemPanel.IsVisible && redeem.Text.Trim().Length > 0 && (!int.TryParse(redeem.Text, out points) || points < 0 || points > maxRedeem))
-                    throw FieldError.Mark(redeem, $"Đổi từ 0 đến {maxRedeem} điểm.");
-                Phone = member.Phone; RedeemPoints = points; w.DialogResult = true;
+                Phone = member.Phone; w.DialogResult = true;
             }
             catch (InvalidOperationException ex) { error.Text = ex.Message; }
-        }, "PrimaryButton");
-        ok.IsDefault = true;
-        actions.Children.Add(ok);
-        w.Content = new StackPanel { Margin = new Thickness(20), Children = { PosUi.Text("Khách hàng thành viên", 20, true), PosUi.Text("Tích 1 điểm cho mỗi 10.000đ thực thu", 13, color: PosUi.Muted), new Border { Height = 10 }, PosUi.Text("Số điện thoại"), phone, info, new Border { Height = 8 }, registerPanel, redeemPanel, error, actions } };
+        }, "PrimaryButton", 56);
+        primary.IsDefault = true;
+        var actions = new UniformGrid { Columns = 2, Margin = new Thickness(-4, 8, -4, 0), Children = { back, primary } };
+        w.Content = new StackPanel { Margin = new Thickness(20), Children = {
+            PosUi.Text("Khách có tích ly không?", 22, true),
+            PosUi.Text($"Mỗi ly nước tích 1 ly; đủ {shop.StampsForReward} ly được giảm {shop.StampRewardAmount:N0}đ. Không tích thì bấm Enter.", 13, color: PosUi.Muted),
+            new Border { Height = 8 }, phone, info, registerPanel, pad, error, actions } };
         w.Loaded += (_, _) => { phone.Focus(); phone.SelectAll(); Lookup(); };
         return w.ShowDialog() == true;
     }
@@ -238,8 +269,7 @@ public static class OrderCompleteModal
         }
         if (order.SubtotalAmount > order.TotalAmount) Row("Tạm tính", $"{order.SubtotalAmount:N0}đ");
         if (order.PromotionAmount > 0) Row(order.PromotionName, $"−{order.PromotionAmount:N0}đ");
-        if (order.LoyaltyAmount > 0) Row($"Đổi {order.PointsRedeemed} điểm", $"−{order.LoyaltyAmount:N0}đ");
-        if (order.VoucherAmount > 0) Row($"Voucher {order.VoucherCode}", $"−{order.VoucherAmount:N0}đ");
+        if (order.RewardAmount > 0) Row($"Ưu đãi đủ {order.StampsRedeemed} ly", $"−{order.RewardAmount:N0}đ");
         if (order.DiscountAmount > 0) Row(string.IsNullOrWhiteSpace(order.DiscountReason) ? "Giảm giá" : $"Giảm giá ({order.DiscountReason})", $"−{order.DiscountAmount:N0}đ");
         if (order.VatPercent > 0) Row(order.VatIncluded ? $"Đã gồm VAT {order.VatPercent}%" : $"VAT {order.VatPercent}%", order.VatIncluded ? $"{order.VatAmount:N0}đ" : $"+{order.VatAmount:N0}đ");
         Row("Tổng thu", $"{order.TotalAmount:N0}đ", true);
@@ -247,7 +277,7 @@ public static class OrderCompleteModal
         if (order.PaymentMethod is "Cash" or "Mixed") { Row("Khách đưa", $"{order.CashGiven:N0}đ"); Row("Tiền thối", $"{order.ChangeReturned:N0}đ", true); }
         if (member is not null)
             panel.Children.Add(new Border { Background = Palette.AccentSoft, CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 12, 0, 0),
-                Child = PosUi.Text($"{member.Name}: +{order.PointsEarned} điểm, hiện có {member.Points} điểm (hạng {member.Tier})", 14, true, PosUi.Accent) });
+                Child = PosUi.Text($"{member.Name}: +{order.StampsEarned} ly, đã tích {member.Stamps} ly", 14, true, PosUi.Accent) });
         panel.Children.Add(new Border { Height = 16 });
         if (printReceipt is not null)
         {
@@ -279,7 +309,6 @@ public sealed class OrderQueueWindow : Window
     private readonly WrapPanel _cards = new() { Orientation = Orientation.Horizontal };
     private readonly TextBlock _summary = PosUi.Text("", 14, color: PosUi.Muted);
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(5) };
-    private static readonly string[] Finished = { "Đã giao", "Dừng phục vụ", "Legacy" };
 
     public OrderQueueWindow(IOrderService orders, IStickerPrinterService stickers, IDialogFactory dialogs)
     {
@@ -305,15 +334,16 @@ public sealed class OrderQueueWindow : Window
 
     private void Refresh()
     {
-        var open = _orders.CompletedOrders.Where(o => !Finished.Contains(o.FulfillmentStatus) && o.CreatedAt.Date == DateTime.Today)
-            .OrderBy(o => o.CreatedAt).ToList();
-        _summary.Text = open.Count == 0 ? "Không có đơn đang chờ." : $"{open.Count} đơn chưa giao, cũ nhất ở bên trái.";
+        var today = DataStoreService.CafeNow;
+        var open = _orders.BarQueue(today);
+        var next = _orders.NextToMake(today);
+        _summary.Text = open.Count == 0 ? "Không có đơn đang chờ." : $"{open.Count} đơn chưa giao, gọi trước ở bên trái — làm theo thứ tự.";
         _cards.Children.Clear();
         if (open.Count == 0) _cards.Children.Add(PosUi.Text("Chưa có đơn nào cần pha chế.", 18, color: PosUi.Muted));
-        foreach (var order in open) _cards.Children.Add(Card(order));
+        foreach (var order in open) _cards.Children.Add(Card(order, order.Id == next?.Id));
     }
 
-    private Border Card(Order order)
+    private Border Card(Order order, bool isNext)
     {
         int waited = (int)(DateTime.Now - order.CreatedAt).TotalMinutes;
         var statusColor = order.FulfillmentStatus switch { "Chờ giao" => PosUi.Accent, "Đang làm" => Brushes.DarkOrange, _ => Brushes.SlateGray };
@@ -323,6 +353,8 @@ public sealed class OrderQueueWindow : Window
         top.Children.Add(time);
         top.Children.Add(PosUi.Text($"#{order.DailyOrderNumber:D2} · {order.ServiceType}", 20, true));
         body.Children.Add(top);
+        // The oldest order still to make gets a banner, so a glance tells the bar what to start on.
+        if (isNext) body.Children.Add(new Border { Background = PosUi.Accent, CornerRadius = new CornerRadius(4), Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(0, 6, 0, 0), Child = PosUi.Text("▶ LÀM TIẾP THEO", 14, true, Brushes.White) });
         body.Children.Add(new Border { Background = statusColor, CornerRadius = new CornerRadius(4), Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 4, 0, 8), HorizontalAlignment = HorizontalAlignment.Left, Child = PosUi.Text(order.FulfillmentStatus, 12, true, Brushes.White) });
         foreach (var item in order.Items)
         {
@@ -336,7 +368,7 @@ public sealed class OrderQueueWindow : Window
         }
         var actions = new UniformGrid { Columns = 2, Margin = new Thickness(-4, 6, -4, 0) };
         if (order.FulfillmentStatus == "Chờ làm") actions.Children.Add(PosUi.Button("Bắt đầu làm", (_, _) => Act(order, "start")));
-        if (order.Items.Any(i => i.ReadyQuantity < i.Quantity)) actions.Children.Add(PosUi.Button("Đã làm xong", (_, _) => Act(order, "all-ready"), "PrimaryButton"));
+        if (order.Items.Any(i => i.ReadyQuantity < i.Quantity)) actions.Children.Add(PosUi.Button("Đã làm xong", (_, _) => MarkReady(order), "PrimaryButton"));
         else actions.Children.Add(PosUi.Button("Đã giao khách", (_, _) => Act(order, "all-delivered"), "PrimaryButton"));
         body.Children.Add(actions);
         // The sticker printer sits at the bar, so a jammed or smudged sticker is reprinted from here.
@@ -347,7 +379,16 @@ public sealed class OrderQueueWindow : Window
             reprint.Margin = new Thickness(0, 8, 0, 0);
             body.Children.Add(reprint);
         }
-        return new Border { Width = 320, Margin = new Thickness(0, 0, 12, 12), Padding = new Thickness(14), CornerRadius = new CornerRadius(10), Background = Brushes.White, BorderBrush = statusColor, BorderThickness = new Thickness(2, 6, 2, 2), Child = body };
+        return new Border { Width = 320, Margin = new Thickness(0, 0, 12, 12), Padding = new Thickness(14), CornerRadius = new CornerRadius(10), Background = Brushes.White, BorderBrush = isNext ? PosUi.Accent : statusColor, BorderThickness = isNext ? new Thickness(4, 8, 4, 4) : new Thickness(2, 6, 2, 2), Child = body };
+    }
+
+    // First come, first served is a habit, not a lock: an order out of turn is allowed, the bar is only reminded.
+    private void MarkReady(Order order)
+    {
+        var older = _orders.OlderStillMaking(order.Id);
+        Act(order, "all-ready");
+        if (older is not null)
+            Toast.Show(this, $"Lưu ý: đơn #{older.DailyOrderNumber:D2} gọi trước, đã chờ {(int)(DataStoreService.CafeNow - older.CreatedAt).TotalMinutes} phút, vẫn chưa làm xong.", true);
     }
 
     private void Reprint(IReadOnlyList<PrintedStickerInfo> cups)

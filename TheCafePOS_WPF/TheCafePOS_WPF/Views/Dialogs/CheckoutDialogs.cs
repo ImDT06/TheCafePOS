@@ -10,34 +10,6 @@ using TheCafePOS_WPF.Services.Interfaces;
 
 namespace TheCafePOS_WPF.Views.Dialogs;
 
-// Enter a voucher code; the view model validates it so the dialog shows the same message checkout would.
-public static class VoucherModal
-{
-    /// <param name="apply">Applies a code (empty removes it); returns null on success or the refusal reason.</param>
-    public static bool Show(Window owner, string current, Func<string, string?> apply)
-    {
-        var w = PosUi.Dialog(owner, "Voucher", 440);
-        var code = new TextBox { Text = current, FontSize = 22, Padding = new Thickness(8), Margin = new Thickness(0, 4, 0, 8), CharacterCasing = CharacterCasing.Upper, MaxLength = 20 };
-        MaterialDesignThemes.Wpf.HintAssist.SetHint(code, "Mã voucher");
-        TouchInput.SetLabel(code, "Mã voucher");
-        var error = PosUi.Text("", 13, color: PosUi.Danger);
-        var actions = new UniformGrid { Columns = 3, Margin = new Thickness(-4, 12, -4, 0) };
-        actions.Children.Add(PosUi.Button("Bỏ voucher", (_, _) => { apply(""); w.DialogResult = true; }));
-        actions.Children.Add(PosUi.Button("Hủy", (_, _) => w.DialogResult = false));
-        var ok = PosUi.Button("Áp dụng", (_, _) =>
-        {
-            if (string.IsNullOrWhiteSpace(code.Text)) { error.Text = "Nhập mã voucher."; FieldError.Mark(code, error.Text); return; }
-            if (apply(code.Text) is { } refused) { error.Text = refused; FieldError.Mark(code, refused); return; }
-            w.DialogResult = true;
-        }, "PrimaryButton");
-        ok.IsDefault = true;
-        actions.Children.Add(ok);
-        w.Content = new StackPanel { Margin = new Thickness(20), Children = { PosUi.Text("Áp dụng voucher", 20, true), PosUi.Text("Voucher tính trên tạm tính sau khuyến mãi tự động, mỗi đơn dùng một mã.", 13, color: PosUi.Muted), new Border { Height = 10 }, code, error, actions } };
-        w.Loaded += (_, _) => { code.Focus(); code.SelectAll(); };
-        return w.ShowDialog() == true;
-    }
-}
-
 // Pick the lines that go to a separate bill; they are held as a new order to be paid on their own.
 public static class SplitBillModal
 {
@@ -76,7 +48,6 @@ public static class SplitBillModal
             Children =
             {
                 PosUi.Text("Tách hóa đơn", 20, true),
-                PosUi.Text("Món được chọn chuyển sang một đơn giữ mới để thanh toán riêng. Muốn tách 1 ly trong dòng nhiều ly, dùng \"Tách 1 sản phẩm\" ở menu ⋯ trước.", 13, color: PosUi.Muted),
                 new Border { Height = 10 }, new ScrollViewer { Content = list, MaxHeight = 360, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
                 summary, error, new UniformGrid { Columns = 2, Margin = new Thickness(-4, 12, -4, 0), Children = { cancel, ok } }
             }

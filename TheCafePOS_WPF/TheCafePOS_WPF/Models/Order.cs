@@ -23,19 +23,18 @@ namespace TheCafePOS_WPF.Models
         public decimal PromotionAmount { get; set; }
         public string PromotionName { get; set; } = string.Empty;
         public string CustomerPhone { get; set; } = string.Empty;
-        public int PointsRedeemed { get; set; }
-        public int PointsEarned { get; set; }
-        public int PointsRevoked { get; set; }
+        // Loyalty stamps: drinks counted on this order, stamps spent on the reward and stamps taken back by refunds.
+        public int StampsEarned { get; set; }
+        public int StampsRedeemed { get; set; }
+        public int StampsRevoked { get; set; }
+        public decimal RewardAmount { get; set; }
         public string Channel { get; set; } = "Tại quầy";
         public decimal ChannelSurcharge { get; set; }
-        public string VoucherCode { get; set; } = string.Empty;
-        public decimal VoucherAmount { get; set; }
         // VAT on the amount after every reduction; when VatIncluded the tax is already inside TotalAmount.
         public int VatPercent { get; set; }
         public bool VatIncluded { get; set; } = true;
         public decimal VatAmount { get; set; }
         public bool IsCancelled { get; set; }
-        public decimal LoyaltyAmount => PointsRedeemed * 1000m;
         public decimal RefundedAmount { get; set; }
         public decimal RefundableAmount => TotalAmount - RefundedAmount;
         public string RefundStatus => RefundedAmount == 0 ? "Chưa hoàn" : RefundedAmount == TotalAmount ? "Đã hoàn toàn bộ" : "Đã hoàn một phần";

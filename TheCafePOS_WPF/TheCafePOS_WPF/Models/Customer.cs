@@ -4,13 +4,12 @@ public class Customer
 {
     public string Phone { get; set; } = "";
     public string Name { get; set; } = "";
-    public int Points { get; set; }
+    // Drinks bought since the last reward; each reward uses StoreSettings.StampsForReward of them.
+    public int Stamps { get; set; }
     public decimal TotalSpent { get; set; }
     public int VisitCount { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public DateTime? LastVisit { get; set; }
-    // Tiers by lifetime spend, similar to common cafe loyalty programs.
-    public string Tier => TotalSpent >= 5_000_000 ? "Kim cương" : TotalSpent >= 2_000_000 ? "Vàng" : TotalSpent >= 500_000 ? "Bạc" : "Mới";
 }
 
 // Automatic time-window discount ("giờ vàng"); applied without manager approval.

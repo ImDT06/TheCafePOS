@@ -20,20 +20,16 @@ public class StoreState
     public List<StockMovement> StockMovements { get; set; } = new();
     public List<Customer> Customers { get; set; } = new();
     public List<Promotion> Promotions { get; set; } = new();
-    public List<Ingredient> Ingredients { get; set; } = new();
-    public List<IngredientMovement> IngredientMovements { get; set; } = new();
     public StoreSettings Settings { get; set; } = new();
-    public List<Voucher> Vouchers { get; set; } = new();
-    public List<Supplier> Suppliers { get; set; } = new();
-    public List<PurchaseReceipt> PurchaseReceipts { get; set; } = new();
 }
 public partial class DataStoreService
 {
+    public const string WasteMovement = "Hao hụt";
     public List<RefundEntry> Refunds { get; private set; } = new();
     public List<CashEntry> CashEntries { get; private set; } = new();
     public List<Shift> Shifts { get; private set; } = new();
     public List<StockMovement> StockMovements { get; private set; } = new();
-    private StoreState Snapshot() => new() { Draft = Draft, Refunds = Refunds, CashEntries = CashEntries, MenuSchemaVersion = 8, Categories = Categories, Products = Products, Packaging = PackagingInventory, Orders = CompletedOrders.ToList(), Shifts = Shifts, CurrentShift = CurrentShift, StickerLogs = StickerLogs, StockMovements = StockMovements, Customers = Customers, Promotions = Promotions, Ingredients = Ingredients, IngredientMovements = IngredientMovements, Settings = Settings, Vouchers = Vouchers, Suppliers = Suppliers, PurchaseReceipts = PurchaseReceipts };
+    private StoreState Snapshot() => new() { Draft = Draft, Refunds = Refunds, CashEntries = CashEntries, MenuSchemaVersion = 8, Categories = Categories, Products = Products, Packaging = PackagingInventory, Orders = CompletedOrders.ToList(), Shifts = Shifts, CurrentShift = CurrentShift, StickerLogs = StickerLogs, StockMovements = StockMovements, Customers = Customers, Promotions = Promotions, Settings = Settings };
     // Early seed data used emoji and all-caps names; show them like every other category.
     private static readonly Dictionary<string, string> LegacyCategoryNames = new()
     {
@@ -51,9 +47,9 @@ public partial class DataStoreService
         StockMovements = state.StockMovements;
         Refunds = state.Refunds; CashEntries = state.CashEntries;
         Customers = state.Customers ?? new(); Promotions = state.Promotions ?? new();
-        Ingredients = state.Ingredients ?? new(); IngredientMovements = state.IngredientMovements ?? new();
+
         Settings = state.Settings ?? new();
-        Vouchers = state.Vouchers ?? new(); Suppliers = state.Suppliers ?? new(); PurchaseReceipts = state.PurchaseReceipts ?? new();
+
     }
     private void LoadState()
     {
@@ -146,8 +142,7 @@ public partial class DataStoreService
     public bool HasStaffHistory(string username) =>
         CurrentShift.CashierName == username || Shifts.Any(s => s.CashierName == username)
         || Refunds.Any(r => r.Operator == username) || CashEntries.Any(e => e.Operator == username)
-        || StockMovements.Any(m => m.Operator == username) || IngredientMovements.Any(m => m.Operator == username)
-        || PurchaseReceipts.Any(r => r.Operator == username) || CompletedOrders.Any(o => o.ServiceEvents.Any(e => e.Operator == username));
+        || StockMovements.Any(m => m.Operator == username) || CompletedOrders.Any(o => o.ServiceEvents.Any(e => e.Operator == username));
     public void RequireOpenShift()
     {
         _auth.RequireSignedIn();
@@ -160,7 +155,7 @@ public partial class DataStoreService
         if (actualCash < 0) throw new InvalidOperationException("Tiền thực tế không được âm.");
         Mutate(() => { CurrentShift.ActualCash = actualCash; CurrentShift.ExpectedCash = ExpectedCash; CurrentShift.EndTime = DateTime.Now; CurrentShift.Status = "Closed"; Shifts.Add(CurrentShift); });
     }
-    public Order Checkout(IEnumerable<OrderItem> cart, string method, decimal cash, string checkoutId, bool qrApproved = false, string serviceType = "Mang đi", decimal discount = 0, string discountReason = "", string customerPhone = "", int redeemPoints = 0, string channel = StoreSettings.Counter, string voucherCode = "", decimal transferAmount = 0)
+    public Order Checkout(IEnumerable<OrderItem> cart, string method, decimal cash, string checkoutId, bool qrApproved = false, string serviceType = "Mang đi", decimal discount = 0, string discountReason = "", string customerPhone = "", bool useReward = false, string channel = StoreSettings.Counter, decimal transferAmount = 0)
     {
         RequireOpenShift();
         var existing = CompletedOrders.FirstOrDefault(o => o.Id == checkoutId);
@@ -169,27 +164,28 @@ public partial class DataStoreService
         ValidateCheckoutCart(items, channel == StoreSettings.Counter ? serviceType : "Mang đi");
         decimal subtotal = items.Sum(i => i.TotalPrice);
         var customer = string.IsNullOrWhiteSpace(customerPhone) ? null : FindCustomer(customerPhone) ?? throw new InvalidOperationException("Không tìm thấy khách hàng thành viên.");
-        if (redeemPoints < 0 || redeemPoints > 0 && (customer is null || customer.Points < redeemPoints)) throw new InvalidOperationException("Khách không đủ điểm để đổi.");
+        if (useReward && !CanUseReward(customer)) throw new InvalidOperationException($"Khách chưa tích đủ {Settings.StampsForReward} ly để dùng ưu đãi.");
         // Delivery-app orders: listed at the channel price, paid out by the platform, no in-store promotions.
         bool app = channel != StoreSettings.Counter;
         var appChannel = app ? Settings.Channels.FirstOrDefault(c => c.Name == channel && c.IsActive) ?? throw new InvalidOperationException("Kênh bán không hợp lệ hoặc đang tắt.") : null;
-        voucherCode = NormalizeVoucherCode(voucherCode);
-        if (app && (discount > 0 || redeemPoints > 0 || voucherCode.Length > 0 || method != "Platform")) throw new InvalidOperationException("Đơn từ app giao hàng không áp dụng giảm giá/đổi điểm và được ghi nhận là thanh toán qua nền tảng.");
+        if (app && (discount > 0 || useReward || method != "Platform")) throw new InvalidOperationException("Đơn từ app giao hàng không áp dụng giảm giá/ưu đãi tích ly và được ghi nhận là thanh toán qua nền tảng.");
         if (!app && method == "Platform") throw new InvalidOperationException("Chỉ đơn từ app giao hàng mới ghi nhận thanh toán qua nền tảng.");
         if (app) serviceType = "Mang đi";
         var promos = app ? (Amount: 0m, Names: "") : PromotionsFor(items, CafeNow);
-        decimal promoAmount = promos.Amount, loyaltyAmount = redeemPoints * PointValue;
-        decimal voucherAmount = voucherCode.Length == 0 ? 0 : EvaluateVoucher(voucherCode, subtotal, promoAmount, CafeNow);
-        if (discount < 0 || discount != decimal.Truncate(discount) || discount + promoAmount + loyaltyAmount + voucherAmount >= subtotal) throw new InvalidOperationException("Số tiền giảm phải là số nguyên, không âm và nhỏ hơn tạm tính.");
+        decimal promoAmount = promos.Amount;
+        if (discount < 0 || discount != decimal.Truncate(discount) || discount + promoAmount >= subtotal) throw new InvalidOperationException("Số tiền giảm phải là số nguyên, không âm và nhỏ hơn tạm tính.");
         if (discount > 0 && string.IsNullOrWhiteSpace(discountReason)) throw new InvalidOperationException("Nhập lý do giảm giá.");
         if (DiscountNeedsApproval(subtotal, discount)) _auth.RequireApproval(AuthService.DiscountApprovalAction(checkoutId, discount, discountReason));
         decimal surcharge = appChannel is null ? 0 : Math.Ceiling(subtotal * appChannel.MarkupPercent / 100m / 1000m) * 1000m;
-        decimal net = subtotal + surcharge - discount - promoAmount - loyaltyAmount - voucherAmount;
+        // The reward may take the whole rest of the bill, so a small order can end up free.
+        decimal rewardAmount = useReward ? RewardFor(subtotal + surcharge - discount - promoAmount) : 0;
+        decimal net = subtotal + surcharge - discount - promoAmount - rewardAmount;
         int vatPercent = Settings.VatPercent;
         bool vatIncluded = Settings.PricesIncludeVat;
         decimal vat = VatFor(net, vatPercent, vatIncluded);
         decimal total = vatIncluded ? net : net + vat;
-        if (total <= 0) throw new InvalidOperationException("Tổng tiền phải lớn hơn 0.");
+        if (total < 0 || total == 0 && !useReward) throw new InvalidOperationException("Tổng tiền phải lớn hơn 0.");
+        if (total == 0 && method != "Cash") throw new InvalidOperationException("Đơn 0đ chỉ ghi nhận bằng tiền mặt.");
         if (method is not ("Cash" or "VietQR" or "Platform" or "Mixed")) throw new InvalidOperationException("Phương thức thanh toán không hợp lệ.");
         if (method != "Mixed" && transferAmount != 0) throw new InvalidOperationException("Chỉ thanh toán kết hợp mới có phần chuyển khoản.");
         // Mixed: the customer pays part in cash and the rest by transfer; change only comes from the cash part.
@@ -200,7 +196,7 @@ public partial class DataStoreService
         if (method == "VietQR" && (!qrApproved || !_auth.HasPaymentApproval(checkoutId, total))) throw new InvalidOperationException("Cần xác nhận đã nhận chuyển khoản.");
         if (method == "Mixed" && (!qrApproved || !_auth.HasPaymentApproval(checkoutId, transferAmount))) throw new InvalidOperationException("Cần xác nhận đã nhận phần chuyển khoản.");
         if (serviceType is not ("Mang đi" or "Tại chỗ")) throw new InvalidOperationException("Chọn loại đơn hợp lệ.");
-        var order = new Order { ServiceType = serviceType, FulfillmentStatus = "Chờ làm", PaidAt = DateTimeOffset.Now, CreatedAt = CafeNow, Id = checkoutId, ShiftId = CurrentShift.Id, DailyOrderNumber = GetNextDailyOrderNumber(), Items = items, SubtotalAmount = subtotal, DiscountAmount = discount, DiscountReason = discountReason.Trim(), PromotionAmount = promoAmount, PromotionName = promos.Names, CustomerPhone = customer?.Phone ?? "", PointsRedeemed = redeemPoints, Channel = channel, ChannelSurcharge = surcharge, VoucherCode = voucherCode, VoucherAmount = voucherAmount, VatPercent = vatPercent, VatIncluded = vatIncluded, VatAmount = vat, TotalAmount = total, PaymentMethod = method, TransferAmount = method == "Mixed" ? transferAmount : 0, CashGiven = method is "Cash" or "Mixed" ? cash : 0, ChangeReturned = method is "Cash" or "Mixed" ? cash - cashDue : 0 };
+        var order = new Order { ServiceType = serviceType, FulfillmentStatus = "Chờ làm", PaidAt = DateTimeOffset.Now, CreatedAt = CafeNow, Id = checkoutId, ShiftId = CurrentShift.Id, DailyOrderNumber = GetNextDailyOrderNumber(), Items = items, SubtotalAmount = subtotal, DiscountAmount = discount, DiscountReason = discountReason.Trim(), PromotionAmount = promoAmount, PromotionName = promos.Names, CustomerPhone = customer?.Phone ?? "", StampsRedeemed = useReward ? Settings.StampsForReward : 0, RewardAmount = rewardAmount, Channel = channel, ChannelSurcharge = surcharge, VatPercent = vatPercent, VatIncluded = vatIncluded, VatAmount = vat, TotalAmount = total, PaymentMethod = method, TransferAmount = method == "Mixed" ? transferAmount : 0, CashGiven = method is "Cash" or "Mixed" ? cash : 0, ChangeReturned = method is "Cash" or "Mixed" ? cash - cashDue : 0 };
         foreach (var item in items) { item.OrderId = order.Id; item.ReadyQuantity = item.DeliveredQuantity = 0; }
         Mutate(() =>
         {
@@ -211,8 +207,6 @@ public partial class DataStoreService
             foreach (var packaging in PackagingInventory.Where(p => p.StockQuantity != stockBefore[p.Id]))
                 RecordStockMovement(packaging, stockBefore[packaging.Id], "Bán hàng", $"Đơn #{order.DailyOrderNumber:D2}", order.Id);
             ApplyLoyalty(order);
-            if (FindVoucher(voucherCode) is { } voucher) voucher.UsedCount++;
-            DeductIngredientsForOrder(order);
             CompletedOrders.Add(order);
             if (Draft?.Id == checkoutId) Draft = null;
         });
@@ -229,7 +223,10 @@ public partial class DataStoreService
         if (product.IsTopping && product.IsRetailItem) throw new InvalidOperationException("Chọn một loại: topping hoặc hàng bán lẻ.");
         if (product.IsBeverage && (product.Sizes.Count == 0 || product.Sizes.Select(s => s.Name).Distinct().Count() != product.Sizes.Count || product.Sizes.Any(s => string.IsNullOrWhiteSpace(s.Name) || s.ExtraPrice < 0 || s.ExtraPrice != decimal.Truncate(s.ExtraPrice) || !PackagingInventory.Any(p => p.Id == s.PackagingId)))) throw new InvalidOperationException("Cần ít nhất một size, phụ thu nguyên không âm và bao bì hợp lệ.");
         if (product.AllowedToppingIds.Any(id => id == product.Id || !Products.Any(p => p.Id == id && p.IsTopping))) throw new InvalidOperationException("Danh sách topping không hợp lệ.");
-        Mutate(() => { Products.RemoveAll(p => p.Id == product.Id); Products.Add(product); });
+        // Extra sections ("Món Mới Phải Thử"…): only existing categories, never the main one, each once.
+        product.FeaturedCategoryIds = product.FeaturedCategoryIds.Distinct().Where(id => id != product.CategoryId && Categories.Any(c => c.Id == id)).ToList();
+        // Edited items keep their place in the list; new ones go last.
+        Mutate(() => { int i = Products.FindIndex(p => p.Id == product.Id); if (i < 0) Products.Add(product); else Products[i] = product; });
     }
     public void SaveCategory(Category category)
     {

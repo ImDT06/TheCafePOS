@@ -5,7 +5,7 @@ using TheCafePOS_WPF.ViewModels;
 using Xunit;
 
 /// <summary>
-/// VAT, vouchers, mixed payment, bill splitting, receipts, purchasing, stock alerts and shrinkage.
+/// VAT, loyalty stamps, mixed payment, bill splitting, receipts, purchasing, stock alerts and shrinkage.
 /// Boundary values are listed as theory rows so each partition shows up as its own test case.
 /// </summary>
 public sealed class PosFeatureTests : IDisposable
@@ -47,21 +47,6 @@ public sealed class PosFeatureTests : IDisposable
     {
         var s = Store.Settings;
         Store.SaveSettings(new StoreSettings { ShopName = "Feature Cafe", Address = "1 Test St", Phone = "0281234567", CashierDiscountLimitPercent = s.CashierDiscountLimitPercent, Channels = s.Channels, VatPercent = percent, PricesIncludeVat = included, ReceiptFooter = "Hẹn gặp lại" });
-    }
-
-    private Voucher SaveVoucher(string code, string type, decimal value, decimal min = 0, int limit = 0, decimal max = 0, DateTime? from = null, DateTime? to = null, bool active = true)
-    {
-        var v = new Voucher { Code = code, Type = type, Value = value, MinSubtotal = min, UsageLimit = limit, MaxDiscount = max, ValidFrom = from ?? Today, ValidTo = to ?? Today.AddDays(7), IsActive = active };
-        Store.SaveVoucher(v);
-        return Store.Vouchers.Single(x => x.Id == v.Id);
-    }
-
-    private Ingredient AddIngredient(string name, decimal stock, decimal threshold)
-    {
-        var ing = new Ingredient { Name = name, Unit = "g", WarningThreshold = threshold };
-        Store.SaveIngredient(ing);
-        if (stock > 0) Store.AdjustIngredient(ing.Id, "Nhập kho", stock, "Tồn đầu");
-        return Store.Ingredients.Single(i => i.Id == ing.Id);
     }
 
     #region VAT
@@ -112,86 +97,122 @@ public sealed class PosFeatureTests : IDisposable
 
     #endregion
 
-    #region Vouchers
+    #region Loyalty stamps
 
-    [Theory]
-    [InlineData(Voucher.Amount, 20000, 0, 50000, 20000)]
-    [InlineData(Voucher.Amount, 60000, 0, 50000, 50000)]     // never more than the amount left
-    [InlineData(Voucher.Percent, 10, 0, 55000, 5000)]        // 5.500 rounds down to 1.000đ
-    [InlineData(Voucher.Percent, 50, 20000, 100000, 20000)]  // capped by MaxDiscount
-    [InlineData(Voucher.Percent, 50, 0, 100000, 50000)]      // 0 = no cap
-    [InlineData(Voucher.Percent, 100, 0, 30000, 30000)]
-    public void Voucher_discount_by_type(string type, decimal value, decimal max, decimal baseAmount, decimal expected) =>
-        Assert.Equal(expected, DataStoreService.VoucherDiscount(new Voucher { Type = type, Value = value, MaxDiscount = max }, baseAmount));
-
-    [Theory]
-    [InlineData("AB", Voucher.Amount, 10000)]         // code too short
-    [InlineData("HELLO WORLD", Voucher.Amount, 10000)] // space not allowed
-    [InlineData("ABCDEFGHIJKLMNOPQRSTU", Voucher.Amount, 10000)] // 21 characters
-    [InlineData("PCT0", Voucher.Percent, 0)]
-    [InlineData("PCT101", Voucher.Percent, 101)]
-    [InlineData("AMT999", Voucher.Amount, 999)]
-    [InlineData("FRACTION", Voucher.Amount, 1500.5)]
-    [InlineData("BADTYPE", "Khác", 10000)]
-    public void Invalid_vouchers_are_refused(string code, string type, decimal value) =>
-        Assert.Throws<InvalidOperationException>(() => Store.SaveVoucher(new Voucher { Code = code, Type = type, Value = value }));
-
-    [Fact]
-    public void Voucher_codes_are_unique_case_insensitively_and_dates_must_be_ordered()
+    private void SetStamps(int count, decimal amount)
     {
-        SaveVoucher("giam10", Voucher.Amount, 10000);
-        Assert.NotNull(Store.FindVoucher("GIAM10"));
-        Assert.Throws<InvalidOperationException>(() => SaveVoucher("GIAM10", Voucher.Amount, 5000));
-        Assert.Throws<InvalidOperationException>(() => SaveVoucher("BACKWARD", Voucher.Amount, 5000, from: Today, to: Today.AddDays(-1)));
-        SaveVoucher("ONEDAY", Voucher.Amount, 5000, from: Today, to: Today); // same day is a valid one-day voucher
+        var s = Store.Settings;
+        s.StampsForReward = count; s.StampRewardAmount = amount;
+        Store.SaveSettings(s);
     }
 
-    [Theory]
-    [InlineData(99999, false)]
-    [InlineData(100000, true)]
-    public void Voucher_minimum_subtotal_boundary(decimal subtotal, bool accepted)
+    private Customer MemberWith(int stamps)
     {
-        SaveVoucher("MIN100", Voucher.Amount, 10000, min: 100000);
-        if (accepted) Assert.Equal(10000, Store.EvaluateVoucher("MIN100", subtotal, 0, Today));
-        else Assert.Throws<InvalidOperationException>(() => Store.EvaluateVoucher("MIN100", subtotal, 0, Today));
+        var member = Store.RegisterCustomer("0987654321", "Khách tích ly");
+        member.Stamps = stamps;
+        return member;
     }
 
-    [Theory]
-    [InlineData(-1, true)]   // day before ValidFrom
-    [InlineData(0, false)]   // ValidFrom
-    [InlineData(2, false)]   // ValidTo
-    [InlineData(3, true)]    // day after ValidTo
-    public void Voucher_validity_window_is_inclusive(int dayOffset, bool rejected)
+    private OrderItem Food()
     {
-        SaveVoucher("WINDOW", Voucher.Amount, 10000, from: Today, to: Today.AddDays(2));
-        void Run() => Store.EvaluateVoucher("WINDOW", 50000, 0, Today.AddDays(dayOffset));
-        if (rejected) Assert.Throws<InvalidOperationException>(Run); else Run();
+        var cake = Store.Products.FirstOrDefault(p => p.Name == "Bánh test");
+        if (cake is null)
+        {
+            cake = new Product { Name = "Bánh test", CategoryId = _product.CategoryId, BasePrice = 30000, IsRetailItem = true, Sizes = new() };
+            Store.SaveProduct(cake);
+        }
+        return OrderConfigurationService.Create(cake, "", 100, 100, 1, Array.Empty<(string, int)>(), "", Store.Products);
     }
 
     [Fact]
-    public void Unknown_or_disabled_vouchers_are_refused()
+    public void Only_drinks_are_stamped()
     {
-        SaveVoucher("OFF", Voucher.Amount, 10000, active: false);
-        Assert.Throws<InvalidOperationException>(() => Store.EvaluateVoucher("NOPE", 50000, 0, Today));
-        Assert.Throws<InvalidOperationException>(() => Store.EvaluateVoucher("OFF", 50000, 0, Today));
+        var member = MemberWith(0);
+        var order = Store.Checkout(new[] { Item(3), Food() }, "Cash", 200000, "stamp-drinks", serviceType: "Tại chỗ", customerPhone: member.Phone);
+        Assert.Equal(3, order.StampsEarned);
+        Assert.Equal(3, member.Stamps);
+        Assert.Equal(0, DataStoreService.StampsFor(new[] { Food() }));
+    }
+
+    [Theory]
+    [InlineData(9, false)]   // one cup short
+    [InlineData(10, true)]   // exactly enough
+    [InlineData(11, true)]
+    public void Reward_needs_enough_stamps(int stamps, bool allowed)
+    {
+        var member = MemberWith(stamps);
+        Assert.Equal(allowed, Store.CanUseReward(member));
+        void Pay() => Store.Checkout(Cart(1), "Cash", 50000, "reward-boundary", serviceType: "Tại chỗ", customerPhone: member.Phone, useReward: true);
+        if (allowed) Pay(); else Assert.Throws<InvalidOperationException>(Pay);
     }
 
     [Fact]
-    public void Voucher_usage_limit_is_counted_at_checkout_and_returned_on_cancel()
+    public void Reward_takes_the_set_amount_and_spends_the_stamps()
     {
-        var v = SaveVoucher("ONCE", Voucher.Amount, 10000, limit: 1);
-        var order = Store.Checkout(Cart(1), "Cash", 50000, "once-1", serviceType: "Tại chỗ", voucherCode: "once");
-        Assert.Equal(10000, order.VoucherAmount);
-        Assert.Equal(40000, order.TotalAmount);
-        Assert.Equal("ONCE", order.VoucherCode);
-        Assert.Equal(1, Store.FindVoucher("ONCE")!.UsedCount);
-        Assert.Throws<InvalidOperationException>(() => Store.Checkout(Cart(1), "Cash", 50000, "once-2", serviceType: "Tại chỗ", voucherCode: "ONCE"));
-        Assert.Throws<InvalidOperationException>(() => Store.DeleteVoucher(v.Id));
+        var member = MemberWith(12);
+        var order = Store.Checkout(Cart(2), "Cash", 100000, "reward-use", serviceType: "Tại chỗ", customerPhone: member.Phone, useReward: true);
+        Assert.Equal(20000, order.RewardAmount);
+        Assert.Equal(80000, order.TotalAmount);
+        Assert.Equal(10, order.StampsRedeemed);
+        Assert.Equal(4, member.Stamps);   // 12 − 10 used + 2 new cups
+    }
 
-        Approve(DataStoreService.RefundAction("cancel-once", order.Id, order.TotalAmount, DataStoreService.CancelReason("Khách đổi ý"), ""));
-        Store.CancelOrder("cancel-once", order.Id, "Khách đổi ý", "");
-        Assert.Equal(0, Store.FindVoucher("ONCE")!.UsedCount);
-        Store.Checkout(Cart(1), "Cash", 50000, "once-3", serviceType: "Tại chỗ", voucherCode: "ONCE");
+    [Fact]
+    public void Reward_bigger_than_the_order_makes_it_free_and_cash_only()
+    {
+        SetStamps(10, 100000);
+        var member = MemberWith(20);
+        Assert.Throws<InvalidOperationException>(() => Store.Checkout(Cart(1), "VietQR", 0, "free-qr", qrApproved: true, serviceType: "Tại chỗ", customerPhone: member.Phone, useReward: true));
+        var order = Store.Checkout(Cart(1), "Cash", 0, "free-cash", serviceType: "Tại chỗ", customerPhone: member.Phone, useReward: true);
+        Assert.Equal(50000, order.RewardAmount);   // never more than the order
+        Assert.Equal(0, order.TotalAmount);
+    }
+
+    [Fact]
+    public void Reward_needs_a_member_and_a_counter_order()
+    {
+        Assert.Throws<InvalidOperationException>(() => Store.Checkout(Cart(1), "Cash", 50000, "no-member", serviceType: "Tại chỗ", useReward: true));
+        var member = MemberWith(10);
+        Assert.Throws<InvalidOperationException>(() => Store.Checkout(Cart(1), "Platform", 0, "app-reward", channel: "GrabFood", customerPhone: member.Phone, useReward: true));
+    }
+
+    [Fact]
+    public void Full_refund_takes_back_new_stamps_and_returns_the_used_ones()
+    {
+        var member = MemberWith(10);
+        var order = Store.Checkout(Cart(1), "Cash", 50000, "reward-refund", serviceType: "Tại chỗ", customerPhone: member.Phone, useReward: true);
+        Assert.Equal(1, member.Stamps);
+        Approve(DataStoreService.RefundAction("refund-stamps", order.Id, order.TotalAmount, "Khách trả món", ""));
+        Store.RefundOrder("refund-stamps", order.Id, order.TotalAmount, "Khách trả món", "");
+        Assert.Equal(10, member.Stamps);
+    }
+
+    [Theory]
+    [InlineData(0, 20000)]
+    [InlineData(51, 20000)]
+    [InlineData(10, 999)]
+    [InlineData(10, 1000001)]
+    [InlineData(10, 1500.5)]
+    public void Invalid_stamp_settings_are_refused(int count, decimal amount) =>
+        Assert.Throws<InvalidOperationException>(() => SetStamps(count, amount));
+
+    [Fact]
+    public void View_model_applies_the_reward_by_itself_and_matches_checkout()
+    {
+        SetVat(10, included: false);
+        var member = MemberWith(10);
+        var vm = new MainViewModel(Store, Store, Store, Store, Store, Store, Auth, TestHost.Holds, TestHost.Stickers);
+        vm.AddItem(Item(2));
+        vm.SetCustomer(member.Phone);
+        Assert.True(vm.UseReward);
+        Assert.Equal(20000, vm.RewardAmount);
+        Assert.Equal(88000, vm.PayableTotal);              // 80.000 + 10% VAT
+        Assert.Contains("10/10 ly", vm.CustomerLine);
+        vm.SetCustomer("");
+        Assert.Equal(0, vm.RewardAmount);
+        vm.SetCustomer(member.Phone);
+        var order = vm.CompleteCheckout("Cash", 100000);
+        Assert.Equal(88000, order.TotalAmount);
     }
 
     [Fact]
@@ -218,28 +239,6 @@ public sealed class PosFeatureTests : IDisposable
         var log = Store.StickerLogs.Skip(logsBefore).Single();
         Assert.Equal((42, 2, 3), (log.DailyOrderNumber, log.StickerIndex, log.TotalStickers));
         Assert.StartsWith("Reprint", log.Reason);
-    }
-
-    [Fact]
-    public void Voucher_applies_after_promotions_and_cannot_zero_the_total()
-    {
-        SaveVoucher("HALF", Voucher.Percent, 50);
-        Store.SavePromotion(new Promotion { Name = "Giờ vàng test", Type = "Giờ vàng", Percent = 20, IsActive = true, Start = TimeSpan.Zero, End = new TimeSpan(23, 59, 59) });
-        var order = Store.Checkout(Cart(2), "Cash", 100000, "promo-voucher", serviceType: "Tại chỗ", voucherCode: "HALF");
-        Assert.Equal(20000, order.PromotionAmount);
-        Assert.Equal(40000, order.VoucherAmount); // 50% of 80.000 left after the promotion
-        Assert.Equal(40000, order.TotalAmount);
-
-        SaveVoucher("ALL", Voucher.Amount, 100000);
-        Assert.Throws<InvalidOperationException>(() => Store.Checkout(Cart(2), "Cash", 100000, "zero", serviceType: "Tại chỗ", voucherCode: "ALL"));
-        Assert.Throws<InvalidOperationException>(() => Store.Checkout(Cart(2), "Cash", 100000, "stack", serviceType: "Tại chỗ", discount: 40000, discountReason: "Khách quen", voucherCode: "HALF"));
-    }
-
-    [Fact]
-    public void Delivery_app_orders_cannot_use_vouchers()
-    {
-        SaveVoucher("APP", Voucher.Amount, 10000);
-        Assert.Throws<InvalidOperationException>(() => Store.Checkout(Cart(1), "Platform", 0, "app-voucher", channel: "GrabFood", voucherCode: "APP"));
     }
 
     #endregion
@@ -325,7 +324,7 @@ public sealed class PosFeatureTests : IDisposable
     [Fact]
     public void Split_bill_moves_chosen_lines_to_a_new_held_order()
     {
-        var vm = new MainViewModel(Store, Store, Store, Store, Store, Store, Auth, TestHost.Holds, TestHost.Stickers, Store);
+        var vm = new MainViewModel(Store, Store, Store, Store, Store, Store, Auth, TestHost.Holds, TestHost.Stickers);
         var a = Item(1); var b = Item(2); var c = Item(3);
         vm.AddItem(a); vm.AddItem(b); vm.AddItem(c);
         int held = TestHost.Holds.HeldOrders.Count;
@@ -345,28 +344,9 @@ public sealed class PosFeatureTests : IDisposable
     }
 
     [Fact]
-    public void View_model_voucher_and_vat_match_checkout()
-    {
-        SetVat(10, included: false);
-        SaveVoucher("VM10", Voucher.Amount, 10000, min: 60000);
-        var vm = new MainViewModel(Store, Store, Store, Store, Store, Store, Auth, TestHost.Holds, TestHost.Stickers, Store);
-        var line = Item(1);
-        vm.AddItem(line);
-        Assert.NotNull(vm.ApplyVoucher("VM10"));           // 50.000 is under the minimum
-        vm.IncreaseQuantity(line);
-        Assert.Null(vm.ApplyVoucher("vm10"));
-        Assert.Equal(10000, vm.VoucherAmount);
-        Assert.Equal(9000, vm.VatAmount);                  // 10% of 90.000
-        Assert.Equal(99000, vm.PayableTotal);
-        vm.DecreaseQuantity(line);                         // back under the minimum: voucher dropped
-        Assert.Equal("", vm.VoucherCode);
-        Assert.Equal(55000, vm.PayableTotal);
-    }
-
-    [Fact]
     public void Quick_add_uses_defaults_and_stacks_on_the_same_default_line()
     {
-        var vm = new MainViewModel(Store, Store, Store, Store, Store, Store, Auth, TestHost.Holds, TestHost.Stickers, Store);
+        var vm = new MainViewModel(Store, Store, Store, Store, Store, Store, Auth, TestHost.Holds, TestHost.Stickers);
         var first = vm.QuickAdd(_product);
         Assert.Same(first, vm.QuickAdd(_product));
         Assert.Single(vm.CartItems);
@@ -384,7 +364,7 @@ public sealed class PosFeatureTests : IDisposable
     [Fact]
     public void Quick_add_refuses_products_that_cannot_be_sold()
     {
-        var vm = new MainViewModel(Store, Store, Store, Store, Store, Store, Auth, TestHost.Holds, TestHost.Stickers, Store);
+        var vm = new MainViewModel(Store, Store, Store, Store, Store, Store, Auth, TestHost.Holds, TestHost.Stickers);
         _product.IsActive = false;
         Store.SaveProduct(_product);
         Assert.Throws<InvalidOperationException>(() => vm.QuickAdd(_product));
@@ -420,17 +400,18 @@ public sealed class PosFeatureTests : IDisposable
     public void Receipt_fits_80mm_paper_and_lists_every_adjustment()
     {
         SetVat(8, included: true);
-        SaveVoucher("RECEIPT", Voucher.Amount, 5000);
         var member = Store.RegisterCustomer("0901234567", "Khách Hóa Đơn Có Tên Rất Dài Để Kiểm Tra Cắt Dòng");
+        member.Stamps = 10;
         Approve(AuthService.PaymentApprovalAction("receipt", 20000));
-        var order = Store.Checkout(new[] { Item(1), Item(2) }, "Mixed", 200000, "receipt", qrApproved: true, serviceType: "Tại chỗ", customerPhone: member.Phone, voucherCode: "RECEIPT", transferAmount: 20000);
+        var order = Store.Checkout(new[] { Item(1), Item(2) }, "Mixed", 200000, "receipt", qrApproved: true, serviceType: "Tại chỗ", customerPhone: member.Phone, useReward: true, transferAmount: 20000);
         var lines = ReceiptService.Lines(order, Store.Settings, Store.FindCustomer(member.Phone));
         string text = string.Join("\n", lines);
 
         Assert.All(lines, l => Assert.True(l.Length <= ReceiptService.Width, $"Line too wide ({l.Length}): {l}"));
         Assert.Contains("FEATURE CAFE", text);
         Assert.Contains($"#{order.DailyOrderNumber:D2}", text);
-        Assert.Contains("Voucher RECEIPT", text);
+        Assert.Contains("Ưu đãi đủ 10 ly", text);
+        Assert.Contains("3/10 ly", text);
         Assert.Contains("Đã gồm VAT 8%", text);
         Assert.Contains($"{order.TotalAmount:N0}đ", text);
         Assert.Contains("Chuyển khoản", text);
@@ -442,174 +423,201 @@ public sealed class PosFeatureTests : IDisposable
 
     #endregion
 
-    #region Purchasing
+    #region Bar queue: first paid, first made
+
+    private Order Paid(string id) => Store.Checkout(Cart(1), "Cash", 50000, id, serviceType: "Tại chỗ");
 
     [Fact]
-    public void Purchase_receipt_raises_stock_records_cost_and_is_idempotent()
+    public void Bar_queue_lists_orders_first_paid_first_and_points_at_the_oldest_to_make()
     {
-        var milk = AddIngredient("Sữa tươi", 0, 500);
-        var supplier = new Supplier { Name = "NCC Sữa", Phone = "0912345678" };
-        Store.SaveSupplier(supplier);
-        int cupsBefore = Store.PackagingInventory.Single(p => p.Id == "pack-1").StockQuantity;
-        var lines = new List<PurchaseLine>
-        {
-            new() { ItemType = PurchaseLine.Ingredient, ItemId = milk.Id, Quantity = 2000, UnitCost = 40 },
-            new() { ItemType = PurchaseLine.Packaging, ItemId = "pack-1", Quantity = 100, UnitCost = 800 }
-        };
-        var receipt = Store.CreatePurchaseReceipt("pn-1", supplier.Id, lines, "HĐ 001", paidFromDrawer: false);
+        var a = Paid("q-a"); var b = Paid("q-b"); var c = Paid("q-c");
+        var today = DataStoreService.CafeNow;
+        Assert.Equal(new[] { a.Id, b.Id, c.Id }, Store.BarQueue(today).Select(o => o.Id));
+        Assert.Equal(a.Id, Store.NextToMake(today)!.Id);
 
-        Assert.Equal(160000, receipt.TotalAmount);
-        Assert.Matches(@"^PN-\d{6}-01$", receipt.Code);
-        Assert.Equal(2000, Store.Ingredients.Single(i => i.Id == milk.Id).Stock);
-        Assert.Equal(40, Store.Ingredients.Single(i => i.Id == milk.Id).UnitCost);
-        Assert.Equal(cupsBefore + 100, Store.PackagingInventory.Single(p => p.Id == "pack-1").StockQuantity);
-        Assert.Contains(Store.IngredientMovements, m => m.Type == DataStoreService.PurchaseMovement && m.Change == 2000);
-        Assert.Contains(Store.StockMovements, m => m.Type == DataStoreService.PurchaseMovement && m.Change == 100);
+        Store.UpdateFulfillment(a.Id, "all-ready");
+        Assert.Equal(b.Id, Store.NextToMake(today)!.Id);              // a is made, b is next
+        Assert.Contains(Store.BarQueue(today), o => o.Id == a.Id);     // still waiting to be handed over
 
-        Assert.Same(receipt, Store.CreatePurchaseReceipt("pn-1", supplier.Id, lines, "HĐ 001", false));
-        Assert.Single(Store.PurchaseReceipts);
-        Assert.Matches(@"-02$", Store.CreatePurchaseReceipt("pn-2", supplier.Id, lines.Take(1).ToList(), "", false).Code);
-        Assert.Throws<InvalidOperationException>(() => Store.DeleteSupplier(supplier.Id));
+        Store.UpdateFulfillment(a.Id, "all-delivered");
+        Assert.DoesNotContain(Store.BarQueue(today), o => o.Id == a.Id);
     }
 
     [Fact]
-    public void Purchase_paid_from_the_drawer_records_cash_out()
+    public void Making_an_order_out_of_turn_is_allowed_but_names_the_older_one()
     {
-        var beans = AddIngredient("Cà phê hạt", 0, 0);
-        var supplier = new Supplier { Name = "NCC Cà phê" };
-        Store.SaveSupplier(supplier);
-        var line = new List<PurchaseLine> { new() { ItemType = PurchaseLine.Ingredient, ItemId = beans.Id, Quantity = 1000, UnitCost = 30 } };
-        decimal drawer = Store.ExpectedCash; // 100.000 opening cash
+        var a = Paid("t-a"); var b = Paid("t-b"); var c = Paid("t-c");
+        Assert.Equal(a.Id, Store.OlderStillMaking(c.Id)!.Id);
+        Assert.Null(Store.OlderStillMaking(a.Id));                     // the oldest has nobody ahead
 
-        var receipt = Store.CreatePurchaseReceipt("drawer-1", supplier.Id, line, "", paidFromDrawer: true);
-        Assert.Equal(drawer - 30000, Store.ExpectedCash);
-        Assert.Contains(Store.CashEntries, e => e.Type == "Out" && e.Amount == 30000 && e.Reason.Contains(receipt.Code));
+        Store.UpdateFulfillment(c.Id, "all-ready");                    // out of turn: not blocked
+        Assert.Equal("Chờ giao", Store.CompletedOrders.Single(o => o.Id == c.Id).FulfillmentStatus);
 
-        var tooBig = new List<PurchaseLine> { new() { ItemType = PurchaseLine.Ingredient, ItemId = beans.Id, Quantity = 1000, UnitCost = 71 } };
-        Assert.Throws<InvalidOperationException>(() => Store.CreatePurchaseReceipt("drawer-2", supplier.Id, tooBig, "", paidFromDrawer: true));
-    }
-
-    public static IEnumerable<object[]> InvalidPurchaseLines()
-    {
-        yield return new object[] { PurchaseLine.Ingredient, 0m, 10m };       // zero quantity
-        yield return new object[] { PurchaseLine.Ingredient, -5m, 10m };
-        yield return new object[] { PurchaseLine.Ingredient, 10m, -1m };      // negative cost
-        yield return new object[] { PurchaseLine.Ingredient, 10m, 10.5m };    // fractional đồng
-        yield return new object[] { PurchaseLine.Packaging, 2.5m, 100m };     // half a cup
-        yield return new object[] { "Khác", 10m, 10m };
-    }
-
-    [Theory]
-    [MemberData(nameof(InvalidPurchaseLines))]
-    public void Invalid_purchase_lines_are_refused_without_changing_stock(string type, decimal quantity, decimal cost)
-    {
-        var ing = AddIngredient("Đường", 100, 0);
-        var supplier = new Supplier { Name = "NCC Đường" };
-        Store.SaveSupplier(supplier);
-        string id = type == PurchaseLine.Packaging ? "pack-1" : ing.Id;
-        int cups = Store.PackagingInventory.Single(p => p.Id == "pack-1").StockQuantity;
-        Assert.Throws<InvalidOperationException>(() => Store.CreatePurchaseReceipt("bad", supplier.Id, new() { new() { ItemType = type, ItemId = id, Quantity = quantity, UnitCost = cost } }, "", false));
-        Assert.Equal(100, Store.Ingredients.Single(i => i.Id == ing.Id).Stock);
-        Assert.Equal(cups, Store.PackagingInventory.Single(p => p.Id == "pack-1").StockQuantity);
-        Assert.Empty(Store.PurchaseReceipts);
+        Store.UpdateFulfillment(a.Id, "all-ready");
+        Assert.Equal(b.Id, Store.OlderStillMaking(c.Id)!.Id);
+        Store.UpdateFulfillment(b.Id, "all-ready");
+        Assert.Null(Store.OlderStillMaking(c.Id));
+        Assert.Null(Store.NextToMake(DataStoreService.CafeNow));       // everything made
     }
 
     [Fact]
-    public void Purchase_needs_an_active_supplier_lines_and_a_manager()
+    public void Cancelled_orders_leave_the_bar_queue()
     {
-        var ing = AddIngredient("Trà", 0, 0);
-        var supplier = new Supplier { Name = "NCC Trà" };
-        Store.SaveSupplier(supplier);
-        var line = new PurchaseLine { ItemType = PurchaseLine.Ingredient, ItemId = ing.Id, Quantity = 1, UnitCost = 1 };
-        Assert.Throws<InvalidOperationException>(() => Store.CreatePurchaseReceipt("empty", supplier.Id, new(), "", false));
-        Assert.Throws<InvalidOperationException>(() => Store.CreatePurchaseReceipt("dup", supplier.Id, new() { line, line }, "", false));
-        Assert.Throws<InvalidOperationException>(() => Store.SaveSupplier(new Supplier { Name = "ncc trà" }));
-        Assert.Throws<InvalidOperationException>(() => Store.SaveSupplier(new Supplier { Name = " " }));
-        Assert.Throws<InvalidOperationException>(() => Store.SaveSupplier(new Supplier { Name = "Bad phone", Phone = "12345" }));
-
-        supplier.IsActive = false;
-        Store.SaveSupplier(supplier);
-        Assert.Throws<InvalidOperationException>(() => Store.CreatePurchaseReceipt("inactive", supplier.Id, new() { line }, "", false));
-
-        Auth.CreateAccount("feature-cashier", "CashierPass!2026", "Cashier");
-        Auth.Login("feature-cashier", "CashierPass!2026");
-        Assert.Throws<InvalidOperationException>(() => Store.SaveSupplier(new Supplier { Name = "Cashier supplier" }));
-    }
-
-    [Fact]
-    public void Vouchers_suppliers_and_receipts_survive_a_restart()
-    {
-        SaveVoucher("KEEP", Voucher.Percent, 15, max: 30000);
-        var ing = AddIngredient("Bột cacao", 0, 0);
-        var supplier = new Supplier { Name = "NCC Cacao" };
-        Store.SaveSupplier(supplier);
-        Store.CreatePurchaseReceipt("keep", supplier.Id, new() { new() { ItemType = PurchaseLine.Ingredient, ItemId = ing.Id, Quantity = 500, UnitCost = 120 } }, "", false);
-        SetVat(8, included: false);
-
-        Restart();
-        Assert.Equal(30000, Store.FindVoucher("KEEP")!.MaxDiscount);
-        Assert.Equal("NCC Cacao", Store.Suppliers.Single().Name);
-        Assert.Equal(60000, Store.PurchaseReceipts.Single().TotalAmount);
-        Assert.Equal(120, Store.Ingredients.Single(i => i.Id == ing.Id).UnitCost);
-        Assert.Equal(8, Store.Settings.VatPercent);
-        Assert.False(Store.Settings.PricesIncludeVat);
+        var a = Paid("x-a"); var b = Paid("x-b");
+        Approve(DataStoreService.RefundAction("x-cancel", a.Id, a.TotalAmount, DataStoreService.CancelReason("Khách đổi ý"), ""));
+        Store.CancelOrder("x-cancel", a.Id, "Khách đổi ý", "");
+        Assert.Equal(new[] { b.Id }, Store.BarQueue(DataStoreService.CafeNow).Select(o => o.Id));
+        Assert.Equal(b.Id, Store.NextToMake(DataStoreService.CafeNow)!.Id);
     }
 
     #endregion
 
-    #region Low stock and shrinkage
+    #region Menu order and best sellers
+
+    private MainViewModel Vm()
+    {
+        var vm = new MainViewModel(Store, Store, Store, Store, Store, Store, Auth, TestHost.Holds, TestHost.Stickers);
+        vm.ReloadMenu();
+        return vm;
+    }
+
+    [Fact]
+    public void Items_in_a_category_are_listed_a_to_z_and_editing_keeps_the_place()
+    {
+        var cat = new Category { Name = "Thứ tự test" };
+        Store.SaveCategory(cat);
+        foreach (var n in new[] { "Trà Đào", "Bạc Xỉu", "Americano" }) Store.SaveProduct(new Product { Name = n, CategoryId = cat.Id, BasePrice = 30000 });
+        var vm = Vm();
+        vm.SelectCategory(cat.Id);
+        Assert.Equal(new[] { "Americano", "Bạc Xỉu", "Trà Đào" }, vm.MenuItems.Select(t => t.Product.Name));
+
+        int before = Store.Products.FindIndex(p => p.Name == "Bạc Xỉu");
+        var edited = Store.Products[before]; edited.BasePrice = 35000;
+        Store.SaveProduct(edited);
+        Assert.Equal(before, Store.Products.FindIndex(p => p.Name == "Bạc Xỉu"));   // not moved to the end
+    }
+
+    private Product AddDrink(string name)
+    {
+        var p = new Product { Name = name, CategoryId = _product.CategoryId, BasePrice = 30000 };
+        Store.SaveProduct(p);
+        return p;
+    }
+
+    private void Sell(Product p, int cups, string id) =>
+        Store.Checkout(new[] { OrderConfigurationService.Create(p, "M", 100, 100, cups, Array.Empty<(string, int)>(), "", Store.Products) }, "Cash", 1000000, id, serviceType: "Tại chỗ");
+
+    [Fact]
+    public void Best_sellers_lead_the_all_list_with_a_mark()
+    {
+        var zebra = AddDrink("Zebra Latte");                     // last by name
+        Sell(zebra, 3, "best-1");
+        var vm = Vm();
+        Assert.Equal(zebra.Id, vm.MenuItems[0].Product.Id);       // first despite its name
+        Assert.True(vm.MenuItems[0].IsBestSeller);
+        Assert.DoesNotContain(vm.CategoryList, c => c.Name == "Bán chạy");   // no separate section any more
+        Assert.All(vm.MenuItems.Skip(1).Where(t => t.Product.Id != _product.Id), t => Assert.False(t.IsBestSeller));
+    }
+
+    [Fact]
+    public void Plain_order_setting_turns_best_sellers_first_off()
+    {
+        var zebra = AddDrink("Zebra Latte");
+        Sell(zebra, 3, "plain-1");
+        var settings = Store.Settings; settings.BestSellersFirst = false; Store.SaveSettings(settings);
+        var vm = Vm();
+        Assert.NotEqual(zebra.Id, vm.MenuItems[0].Product.Id);
+        Assert.DoesNotContain(vm.MenuItems, t => t.IsBestSeller);
+    }
+
+    [Fact]
+    public void Cancelled_orders_do_not_count_as_best_sellers()
+    {
+        var zebra = AddDrink("Zebra Latte");
+        var order = Store.Checkout(new[] { OrderConfigurationService.Create(zebra, "M", 100, 100, 3, Array.Empty<(string, int)>(), "", Store.Products) }, "Cash", 1000000, "best-cancel", serviceType: "Tại chỗ");
+        Approve(DataStoreService.RefundAction("best-cancel-r", order.Id, order.TotalAmount, DataStoreService.CancelReason("Khách đổi ý"), ""));
+        Store.CancelOrder("best-cancel-r", order.Id, "Khách đổi ý", "");
+        Assert.DoesNotContain(Vm().MenuItems, t => t.IsBestSeller);
+    }
+
+    #endregion
+
+    #region Shift status in the header
 
     [Theory]
-    [InlineData(101, false)]
-    [InlineData(100, true)]   // at the threshold counts as low
-    [InlineData(0, true)]
-    public void Low_stock_alert_at_or_below_threshold(decimal stock, bool low)
+    [InlineData(6, 0, "Ca sáng")]
+    [InlineData(10, 59, "Ca sáng")]
+    [InlineData(11, 0, "Ca chiều")]
+    [InlineData(16, 59, "Ca chiều")]
+    [InlineData(17, 0, "Ca tối")]
+    [InlineData(23, 30, "Ca tối")]
+    public void Shift_is_named_by_its_start_time(int hour, int minute, string expected) =>
+        Assert.Equal(expected, MainViewModel.ShiftName(new DateTime(2026, 12, 2, hour, minute, 0)));
+
+    [Fact]
+    public void Header_shows_who_runs_the_shift_since_when_and_for_how_long()
     {
-        var ing = AddIngredient("Siro", 200, 100);
-        if (stock < 200) Store.RecordIngredientWaste(ing.Id, 200 - stock, "Hỏng");
-        Assert.Equal(low, Store.LowStockItems().Any(i => i.Name == "Siro"));
-        if (stock == 0) Assert.True(Store.LowStockItems().First().IsOut);
+        var vm = Vm();
+        var start = Store.CurrentShift.StartTime;
+        var (title, detail) = vm.ShiftHeader(start.AddHours(3).AddMinutes(12));
+        Assert.Equal($"{MainViewModel.ShiftName(start)} · {Store.CurrentShift.CashierName}", title);
+        Assert.Equal($"{start:HH:mm} → nay · 3 giờ 12 phút", detail);
+        Assert.Equal($"{start:HH:mm} → nay · 5 phút", vm.ShiftHeader(start.AddMinutes(5)).Detail);
+
+        Store.CloseShift(Store.ExpectedCash);
+        Assert.Equal("Chưa mở ca", vm.ShiftHeader(DateTime.Now).Title);
+    }
+
+    #endregion
+
+    #region Featured menu sections
+
+    [Fact]
+    public void Item_can_also_show_in_a_featured_section_like_new_items()
+    {
+        var featured = new Category { Name = "Món Mới Phải Thử test" };
+        Store.SaveCategory(featured);
+        // Duplicates, the main category and unknown ids are dropped when saving.
+        _product.FeaturedCategoryIds = new() { featured.Id, _product.CategoryId, "missing", featured.Id };
+        Store.SaveProduct(_product);
+        Assert.Equal(new[] { featured.Id }, Store.Products.Single(p => p.Id == _product.Id).FeaturedCategoryIds);
+
+        var vm = new MainViewModel(Store, Store, Store, Store, Store, Store, Auth, TestHost.Holds, TestHost.Stickers);
+        vm.ReloadMenu();
+        vm.SelectCategory(featured.Id);
+        Assert.Contains(vm.MenuItems, t => t.Product.Id == _product.Id);
+
+        _product.FeaturedCategoryIds = new();
+        Store.SaveProduct(_product);
+        vm.ReloadMenu();
+        vm.SelectCategory(featured.Id);
+        Assert.DoesNotContain(vm.MenuItems, t => t.Product.Id == _product.Id);
+    }
+
+    #endregion
+
+    #region Packaging low stock and waste
+
+    private PackagingItem Cup => Store.PackagingInventory.Single(p => p.Id == "pack-1");
+
+    [Theory]
+    [InlineData(1, false)]   // one above the threshold
+    [InlineData(0, true)]    // at the threshold counts as low
+    public void Packaging_is_low_at_or_below_its_threshold(int aboveThreshold, bool low)
+    {
+        Store.UpdateStock("pack-1", "Kiểm kê", Cup.WarningThreshold + aboveThreshold, "Đếm cuối ngày");
+        Assert.Equal(low, Cup.IsLowStock);
     }
 
     [Fact]
-    public void Waste_needs_a_positive_amount_within_stock_and_a_reason()
+    public void Packaging_waste_needs_a_positive_amount_within_stock()
     {
-        var ing = AddIngredient("Kem", 100, 0);
-        Assert.Throws<InvalidOperationException>(() => Store.RecordIngredientWaste(ing.Id, 0, "Hỏng"));
-        Assert.Throws<InvalidOperationException>(() => Store.RecordIngredientWaste(ing.Id, 100.01m, "Hỏng"));
-        Assert.Throws<InvalidOperationException>(() => Store.RecordIngredientWaste(ing.Id, 10, " "));
-        Store.RecordIngredientWaste(ing.Id, 100, "Hết hạn");
-        Assert.Equal(0, Store.Ingredients.Single(i => i.Id == ing.Id).Stock);
-        Assert.Throws<InvalidOperationException>(() => Store.UpdateStock("pack-1", DataStoreService.WasteMovement, int.MaxValue, "Rơi vỡ"));
-    }
-
-    [Fact]
-    public void Shrinkage_report_sums_losses_valued_at_purchase_cost()
-    {
-        var tea = AddIngredient("Trà đen", 0, 0);
-        var supplier = new Supplier { Name = "NCC Trà đen" };
-        Store.SaveSupplier(supplier);
-        Store.CreatePurchaseReceipt("tea", supplier.Id, new()
-        {
-            new() { ItemType = PurchaseLine.Ingredient, ItemId = tea.Id, Quantity = 1000, UnitCost = 50 },
-            new() { ItemType = PurchaseLine.Packaging, ItemId = "pack-3", Quantity = 10, UnitCost = 500 }
-        }, "", false);
-        Store.AdjustIngredient(tea.Id, "Kiểm kê", 980, "Đếm cuối ngày");   // 20 g missing
-        Store.RecordIngredientWaste(tea.Id, 50, "Đổ");                     // 50 g spilled
-        Store.AdjustIngredient(tea.Id, "Nhập kho", 100, "Bổ sung");        // gains never count
-        Store.UpdateStock("pack-3", DataStoreService.WasteMovement, 4, "Rách");
-
-        var rows = Store.ShrinkageReport(Today, Today);
-        var teaRow = rows.Single(r => r.Name == "Trà đen");
-        Assert.Equal(70, teaRow.Quantity);
-        Assert.Equal(3500, teaRow.Value);
-        Assert.Equal(2, teaRow.Events);
-        var lidRow = rows.Single(r => r.Kind == PurchaseLine.Packaging);
-        Assert.Equal(4, lidRow.Quantity);
-        Assert.Equal(2000, lidRow.Value);
-        Assert.Equal(teaRow, rows[0]); // highest value first
-
-        Assert.Empty(Store.ShrinkageReport(Today.AddDays(1), Today.AddDays(2)));
+        int before = Cup.StockQuantity;
+        Assert.Throws<InvalidOperationException>(() => Store.UpdateStock("pack-1", DataStoreService.WasteMovement, 0, "Rơi vỡ"));
+        Assert.Throws<InvalidOperationException>(() => Store.UpdateStock("pack-1", DataStoreService.WasteMovement, before + 1, "Rơi vỡ"));
+        Store.UpdateStock("pack-1", DataStoreService.WasteMovement, 5, "Rơi vỡ");
+        Assert.Equal(before - 5, Cup.StockQuantity);
+        Assert.Contains(Store.StockMovements, m => m.Type == DataStoreService.WasteMovement && m.Change == -5);
     }
 
     #endregion

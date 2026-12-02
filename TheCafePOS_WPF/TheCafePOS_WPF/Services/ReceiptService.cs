@@ -47,8 +47,7 @@ public static class ReceiptService
         Row("Tạm tính", Money(subtotal));
         if (order.ChannelSurcharge > 0) Row($"Giá kênh {order.Channel}", "+" + Money(order.ChannelSurcharge));
         if (order.PromotionAmount > 0) Row("KM " + order.PromotionName, "-" + Money(order.PromotionAmount));
-        if (order.VoucherAmount > 0) Row("Voucher " + order.VoucherCode, "-" + Money(order.VoucherAmount));
-        if (order.LoyaltyAmount > 0) Row($"Đổi {order.PointsRedeemed} điểm", "-" + Money(order.LoyaltyAmount));
+        if (order.RewardAmount > 0) Row($"Ưu đãi đủ {order.StampsRedeemed} ly", "-" + Money(order.RewardAmount));
         if (order.DiscountAmount > 0) Row("Giảm giá", "-" + Money(order.DiscountAmount));
         if (order.VatPercent > 0)
             Row(order.VatIncluded ? $"Đã gồm VAT {order.VatPercent}%" : $"Thuế VAT {order.VatPercent}%", (order.VatIncluded ? "" : "+") + Money(order.VatAmount));
@@ -66,13 +65,13 @@ public static class ReceiptService
             Row("  Tiền thối", Money(order.ChangeReturned));
         }
         if (order.RefundedAmount > 0) Row("Đã hoàn tiền", "-" + Money(order.RefundedAmount));
-        if (member is not null || order.PointsEarned > 0)
+        if (member is not null || order.StampsEarned > 0)
         {
             Rule();
             // A long name is shortened, never the phone the customer uses to check the receipt is theirs.
             if (member is not null) Row($"Thành viên: {member.Name}", $"({MaskPhone(member.Phone)})");
-            Row("Điểm cộng đơn này", $"+{order.PointsEarned}");
-            if (member is not null) Row("Điểm hiện có", member.Points.ToString());
+            Row("Ly tích đơn này", $"+{order.StampsEarned}");
+            if (member is not null) Row("Đã tích", $"{member.Stamps}/{shop.StampsForReward} ly");
         }
         Rule();
         if (!string.IsNullOrWhiteSpace(shop.ReceiptFooter)) Center(shop.ReceiptFooter.Trim());

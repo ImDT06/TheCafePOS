@@ -5,8 +5,6 @@ namespace TheCafePOS_WPF.Services;
 
 public partial class DataStoreService
 {
-    public const decimal SpendPerPoint = 10_000;   // 1 điểm cho mỗi 10.000đ thực thu
-    public const decimal PointValue = 1_000;       // 1 điểm đổi được 1.000đ
     public List<Customer> Customers { get; private set; } = new();
     public List<Promotion> Promotions { get; private set; } = new();
     public StoreSettings Settings { get; private set; } = new();
@@ -65,7 +63,10 @@ public partial class DataStoreService
     {
         _auth.RequireManager();
         if (settings.CashierDiscountLimitPercent is < 0 or > 100) throw new InvalidOperationException("Hạn mức giảm giá phải từ 0 đến 100%.");
+        if (settings.StampsForReward is < 1 or > 50) throw new InvalidOperationException("Số ly cần tích phải từ 1 đến 50.");
+        if (settings.StampRewardAmount < 1000 || settings.StampRewardAmount > 1_000_000 || settings.StampRewardAmount != decimal.Truncate(settings.StampRewardAmount)) throw new InvalidOperationException("Mức giảm khi đủ ly phải là số nguyên từ 1.000đ đến 1.000.000đ.");
         if (settings.VatPercent is < 0 or > 10) throw new InvalidOperationException("Thuế VAT phải từ 0 đến 10%.");
+        if (settings.AutoLockMinutes is < 0 or > 120) throw new InvalidOperationException("Thời gian tự khóa máy phải từ 0 đến 120 phút.");
         if ((settings.ReceiptFooter ?? "").Length > 200) throw new InvalidOperationException("Lời chào cuối hóa đơn tối đa 200 ký tự.");
         if (settings.Channels.Any(c => string.IsNullOrWhiteSpace(c.Name) || c.Name == StoreSettings.Counter || c.MarkupPercent is < 0 or > 100)) throw new InvalidOperationException("Kênh bán cần tên hợp lệ và phụ thu từ 0 đến 100%.");
         if (settings.Channels.GroupBy(c => c.Name.Trim(), StringComparer.CurrentCultureIgnoreCase).Any(g => g.Count() > 1)) throw new InvalidOperationException("Tên kênh bán bị trùng.");
@@ -177,28 +178,43 @@ public partial class DataStoreService
         });
     }
 
-    // Refunds take back earned points pro rata; a full refund also gives back the points spent on the order.
+    /// <summary>Stamps a cart earns: one per drink; toppings live inside the drink line and food does not count.</summary>
+    public static int StampsFor(IEnumerable<OrderItem> items) => items.Where(i => i.IsBeverage).Sum(i => i.Quantity);
+    public bool CanUseReward(Customer? customer) => customer is not null && customer.Stamps >= Settings.StampsForReward;
+    /// <summary>Reward off an order, never more than what is left to pay.</summary>
+    public decimal RewardFor(decimal remaining) => Math.Max(0, Math.Min(Settings.StampRewardAmount, remaining));
+
+    // Refunds take back earned stamps pro rata; a full refund also gives back the stamps spent on the reward.
     private void RevokeLoyalty(Order order, decimal refunded)
     {
         var customer = Customers.FirstOrDefault(c => c.Phone == order.CustomerPhone);
         if (customer is null || order.TotalAmount <= 0) return;
-        int shouldRevoke = (int)Math.Ceiling(order.PointsEarned * order.RefundedAmount / order.TotalAmount);
-        int delta = Math.Min(shouldRevoke, order.PointsEarned) - order.PointsRevoked;
+        int shouldRevoke = (int)Math.Ceiling(order.StampsEarned * order.RefundedAmount / order.TotalAmount);
+        int delta = Math.Min(shouldRevoke, order.StampsEarned) - order.StampsRevoked;
         bool full = order.RefundedAmount >= order.TotalAmount;
-        customer.Points = Math.Max(0, customer.Points - delta + (full ? order.PointsRedeemed : 0));
+        customer.Stamps = Math.Max(0, customer.Stamps - delta + (full ? order.StampsRedeemed : 0));
         customer.TotalSpent = Math.Max(0, customer.TotalSpent - refunded);
-        order.PointsRevoked += delta;
+        order.StampsRevoked += delta;
     }
 
-    // Called inside Checkout's Mutate so points and the order are saved together.
+    // Called inside Checkout's Mutate so stamps and the order are saved together.
     private void ApplyLoyalty(Order order)
     {
         if (string.IsNullOrEmpty(order.CustomerPhone)) return;
         var customer = Customers.Single(c => c.Phone == order.CustomerPhone);
-        order.PointsEarned = (int)Math.Floor(order.TotalAmount / SpendPerPoint);
-        customer.Points += order.PointsEarned - order.PointsRedeemed;
+        order.StampsEarned = StampsFor(order.Items);
+        customer.Stamps += order.StampsEarned - order.StampsRedeemed;
         customer.TotalSpent += order.TotalAmount;
         customer.VisitCount++;
         customer.LastVisit = order.CreatedAt;
+    }
+
+    /// <summary>VAT in whole đồng (half away from zero) on the amount after every reduction.</summary>
+    public static decimal VatFor(decimal net, int percent, bool included)
+    {
+        if (percent <= 0 || net <= 0) return 0;
+        return included
+            ? Math.Round(net * percent / (100m + percent), 0, MidpointRounding.AwayFromZero)
+            : Math.Round(net * percent / 100m, 0, MidpointRounding.AwayFromZero);
     }
 }

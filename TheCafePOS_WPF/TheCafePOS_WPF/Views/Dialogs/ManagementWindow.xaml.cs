@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using TheCafePOS_WPF.Core;
 using TheCafePOS_WPF.Models;
@@ -24,19 +24,14 @@ public partial class ManagementWindow : Window
         _auth.RequireManager();
         InitializeComponent(); Refresh();
         // Tools open inside their tabs. Built without an owner: this window is not shown yet.
-        IngredientsHost.Content = Embed<IngredientWindow>();
         var packaging = _dialogs.Create<PackagingStatusModal>(null);
         packaging.BtnClose.Visibility = Visibility.Collapsed;
         PackagingHost.Content = Embedded.Take(packaging, this);
-        PurchasingHost.Content = Embed<PurchasingWindow>();
-        StockReportHost.Content = Embed<StockReportWindow>();
         PromotionsHost.Content = Embed<PromotionsWindow>();
-        VouchersHost.Content = Embed<VouchersWindow>();
         CustomersHost.Content = Embed<CustomerListWindow>();
         StoreSettingsHost.Content = Embed<StoreSettingsWindow>();
-        // Stock, recipes and member points change inside those tools; the menu list and member summary follow.
+        // Member stamps change inside the customer tool; the summary follows.
         CustomersHost.Unloaded += (_, _) => RefreshBackupInfo();
-        IngredientsHost.Unloaded += (_, _) => Refresh();
         var bankSettings = _bank.Settings;
         BankCode.Text = bankSettings.BankId; BankAccount.Text = bankSettings.AccountNo; BankOwner.Text = bankSettings.AccountName; LoadPromoAndBackup(); SePayToken.Password = bankSettings.SePayToken;
     }
@@ -55,7 +50,7 @@ public partial class ManagementWindow : Window
         var staffName = (Staff.SelectedItem as StaffAccount)?.Username;
         Staff.ItemsSource = _auth.Accounts.ToList();
         Staff.SelectedItem = _auth.Accounts.FirstOrDefault(a => a.Username == staffName);
-        if (Staff.SelectedItem is null && StaffName.IsReadOnly) NewStaff_Click(this, new RoutedEventArgs());
+        if (Staff.SelectedItem is null && StaffName.IsReadOnly) HideStaffForm();
     }
     private bool ConfirmDelete(string message, string title) =>
         MessageBox.Show(this, message, title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
@@ -141,7 +136,7 @@ public partial class ManagementWindow : Window
         StaffName.IsReadOnly = true;
         StaffPassword.Clear();
         StaffPin.Clear();
-        SaveStaff.Content = "Cập nhật tài khoản";
+        ShowStaffForm(acc);
     }
     private void NewStaff_Click(object sender, RoutedEventArgs e)
     {
@@ -150,7 +145,30 @@ public partial class ManagementWindow : Window
         StaffName.IsReadOnly = false;
         StaffPassword.Clear();
         StaffPin.Clear();
-        SaveStaff.Content = "Tạo tài khoản";
+        ShowStaffForm(null);
+    }
+    // Back to the guidance panel, as on the menu tab, until a staff member is picked or a new one started.
+    private void HideStaffForm()
+    {
+        Staff.SelectedItem = null;
+        StaffName.Clear(); StaffName.IsReadOnly = false; StaffPassword.Clear(); StaffPin.Clear();
+        StaffForm.Visibility = Visibility.Collapsed;
+        StaffPlaceholder.Visibility = Visibility.Visible;
+    }
+    // One form for both cases: the title, button and actions say whether a new account is being made or which one is edited.
+    private void ShowStaffForm(StaffAccount? account)
+    {
+        StaffForm.Visibility = Visibility.Visible;
+        StaffPlaceholder.Visibility = Visibility.Collapsed;
+        bool editing = account is not null;
+        StaffTitle.Text = editing ? $"Sửa tài khoản: {account!.Username}" : "Nhân viên mới";
+        SaveStaff.Content = editing ? "Lưu thay đổi" : "Tạo tài khoản";
+        MaterialDesignThemes.Wpf.HintAssist.SetHint(StaffPassword, editing ? "Mật khẩu mới" : "Mật khẩu (tối thiểu 8 ký tự)");
+        MaterialDesignThemes.Wpf.HintAssist.SetHint(StaffPin, editing ? "Mã PIN mới (4–6 số)" : "Mã PIN 4–6 số (không bắt buộc)");
+        StaffEditHint.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
+        // The owner's own account is changed through Đổi mật khẩu, so its actions stay hidden.
+        StaffActions.Visibility = account is { Role: "Cashier" } ? Visibility.Visible : Visibility.Collapsed;
+        ToggleStaffButton.Content = account is { IsActive: false } ? "Mở khóa tài khoản" : "Khóa tài khoản";
     }
     private void CreateStaff_Click(object sender, RoutedEventArgs e) => Run(() =>
     {
@@ -167,13 +185,13 @@ public partial class ManagementWindow : Window
             _auth.CreateAccount(StaffName.Text, StaffPassword.Password, "Cashier");
         }
         if (StaffPin.Password.Length > 0) _auth.SetPin((Staff.SelectedItem as StaffAccount)?.Username ?? StaffName.Text.Trim(), StaffPin.Password);
-        NewStaff_Click(sender, e);
+        HideStaffForm();
     });
     private void DeleteStaff_Click(object sender, RoutedEventArgs e)
     {
         if (Staff.SelectedItem is not StaffAccount acc) { Status.Text = "Chọn nhân viên trước."; return; }
         if (ConfirmDelete($"Xóa tài khoản {acc.Username}? Chỉ xóa được tài khoản chưa có ca hay giao dịch; nhân viên đã nghỉ thì nên khóa.", "Xóa tài khoản"))
-            Run(() => { _auth.DeleteAccount(acc.Username); NewStaff_Click(sender, e); });
+            Run(() => { _auth.DeleteAccount(acc.Username); HideStaffForm(); });
     }
     private void ResetPassword_Click(object sender, RoutedEventArgs e)
     {
@@ -194,7 +212,6 @@ public partial class ManagementWindow : Window
     {
         BackupInfo.Text = _backup.LastBackup is DateTime last ? $"Lần sao lưu gần nhất: {last:dd/MM/yyyy HH:mm}" : "Chưa có bản sao lưu nào.";
         CloudInfo.Text = CloudText();
-        MemberInfo.Text = $"{_customers.Customers.Count} thành viên, {_customers.Customers.Sum(c => c.Points):N0} điểm chưa đổi. Tích 1 điểm / 10.000đ, đổi 1 điểm = 1.000đ.";
     }
     private string CloudText()
     {

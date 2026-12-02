@@ -1,4 +1,4 @@
-﻿<Window xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes" Style="{StaticResource PosWindow}" x:Class="TheCafePOS_WPF.Views.Dialogs.ManagementWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:touch="clr-namespace:TheCafePOS_WPF.Core" xmlns:conv="clr-namespace:TheCafePOS_WPF.Core.Converters" Title="Quản trị cửa hàng" Width="1120" Height="760" MinWidth="920" MinHeight="620" WindowStartupLocation="CenterOwner" Background="{StaticResource PosCanvas}">
+<Window xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes" Style="{StaticResource PosWindow}" x:Class="TheCafePOS_WPF.Views.Dialogs.ManagementWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:touch="clr-namespace:TheCafePOS_WPF.Core" xmlns:conv="clr-namespace:TheCafePOS_WPF.Core.Converters" Title="Quản trị cửa hàng" Width="1120" Height="760" MinWidth="920" MinHeight="620" WindowStartupLocation="CenterOwner" Background="{StaticResource PosCanvas}">
   <Window.Resources>
     <conv:ProductImageConverter x:Key="AdminProductImage" />
     <!-- One menu per row (x:Shared) so each binds to its own product. -->
@@ -22,7 +22,6 @@
   <DockPanel Margin="18">
     <StackPanel DockPanel.Dock="Top">
       <TextBlock Text="Quản trị cửa hàng" Style="{StaticResource PageTitle}" />
-      <TextBlock Text="Thực đơn, kho, khuyến mãi, khách hàng, nhân viên và cài đặt quán" Style="{StaticResource Hint}" />
     </StackPanel>
     <TextBlock DockPanel.Dock="Bottom" x:Name="Status" TextWrapping="Wrap" Margin="0,12,0,0" />
     <TabControl>
@@ -35,7 +34,7 @@
             <TextBox x:Name="MenuSearch" md:HintAssist.Hint="Tìm tên món" md:HintAssist.IsFloating="False" md:TextFieldAssist.HasLeadingIcon="True" md:TextFieldAssist.LeadingIcon="Magnify" TextChanged="MenuSearch_TextChanged" AutomationProperties.Name="Tìm tên món trong quản trị" VerticalContentAlignment="Center" />
             <ComboBox Grid.Column="1" x:Name="MenuCategoryFilter" Margin="10,0,0,0" DisplayMemberPath="Name" SelectedValuePath="Id" SelectionChanged="MenuCategoryFilter_SelectionChanged" AutomationProperties.Name="Lọc theo danh mục" md:HintAssist.IsFloating="False" />
           </Grid>
-          <TextBlock DockPanel.Dock="Bottom" Text="Bấm vào món để sửa. Chuột phải để báo hết hàng / có hàng nhanh." Style="{StaticResource Hint}" Margin="0,8,0,0" />
+          
           <!-- Read-only list: clicking a row opens the editor window; status is only a label here. -->
           <DataGrid x:Name="Products" touch:EmptyState.Text="Không có món phù hợp" IsReadOnly="True" AutoGenerateColumns="False" SelectionMode="Single" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
             <DataGrid.RowStyle>
@@ -74,8 +73,8 @@
         <Grid Margin="12">
         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="350" /></Grid.ColumnDefinitions>
         <DockPanel>
-          <TextBlock DockPanel.Dock="Top" Text="Thứ tự ở đây là thứ tự hàng chip trên màn bán hàng." Style="{StaticResource Hint}" Margin="0,0,0,10" />
-          <TextBlock DockPanel.Dock="Bottom" Text="Bấm vào danh mục để sửa. Chuột phải để ẩn / hiện nhanh." Style="{StaticResource Hint}" Margin="0,8,0,0" />
+          
+          
           <DataGrid x:Name="Categories" touch:EmptyState.Text="Chưa có danh mục" IsReadOnly="True" AutoGenerateColumns="False" SelectionMode="Single">
             <DataGrid.RowStyle>
               <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
@@ -106,23 +105,10 @@
           </Border>
         </Grid>
       </TabItem>
-      <TabItem Header="Kho &amp; Nhập hàng">
-        <TabControl Margin="0,4,0,0">
-          <TabItem Header="Nguyên liệu"><ContentControl x:Name="IngredientsHost" Focusable="False" /></TabItem>
-          <TabItem Header="Bao bì"><ContentControl x:Name="PackagingHost" Focusable="False" /></TabItem>
-          <TabItem Header="Nhập hàng &amp; NCC"><ContentControl x:Name="PurchasingHost" Focusable="False" /></TabItem>
-          <TabItem Header="Cảnh báo &amp; hao hụt"><ContentControl x:Name="StockReportHost" Focusable="False" /></TabItem>
-        </TabControl>
-      </TabItem>
-      <TabItem Header="Khuyến mãi">
-        <TabControl Margin="0,4,0,0">
-          <TabItem Header="Chương trình"><ContentControl x:Name="PromotionsHost" Focusable="False" /></TabItem>
-          <TabItem Header="Voucher"><ContentControl x:Name="VouchersHost" Focusable="False" /></TabItem>
-        </TabControl>
-      </TabItem>
+      <TabItem Header="Bao bì"><ContentControl x:Name="PackagingHost" Focusable="False" /></TabItem>
+      <TabItem Header="Khuyến mãi"><ContentControl x:Name="PromotionsHost" Focusable="False" /></TabItem>
       <TabItem Header="Khách hàng">
         <DockPanel Margin="0,4,0,0">
-          <TextBlock DockPanel.Dock="Top" x:Name="MemberInfo" Style="{StaticResource Hint}" Margin="12,0,12,8" />
           <ContentControl x:Name="CustomersHost" Focusable="False" />
         </DockPanel>
       </TabItem>
@@ -132,33 +118,43 @@
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="350" />
           </Grid.ColumnDefinitions>
-          <DockPanel Margin="0,0,15,0"><Button DockPanel.Dock="Bottom" Content="+ Thêm nhân viên mới" Padding="8" Margin="0,10,0,0" Click="NewStaff_Click" />
+          <DockPanel Margin="0,0,15,0">
           <DataGrid x:Name="Staff" touch:EmptyState.Text="Chưa có nhân viên" IsReadOnly="True" AutoGenerateColumns="False" SelectionChanged="StaffSelected">
             <DataGrid.Columns>
               <DataGridTextColumn Header="Tên đăng nhập" Binding="{Binding Username}" Width="*" />
               <DataGridTextColumn Header="Vai trò" Binding="{Binding RoleLabel}" Width="100" />
               <DataGridCheckBoxColumn Header="Hoạt động" Binding="{Binding IsActive}" ElementStyle="{StaticResource MaterialDesignDataGridCheckBoxColumnStyle}" EditingElementStyle="{StaticResource MaterialDesignDataGridCheckBoxColumnEditingStyle}"/>
               <DataGridCheckBoxColumn Header="Có PIN" Binding="{Binding HasPin, Mode=OneWay}" ElementStyle="{StaticResource MaterialDesignDataGridCheckBoxColumnStyle}" EditingElementStyle="{StaticResource MaterialDesignDataGridCheckBoxColumnEditingStyle}"/>
-              <DataGridCheckBoxColumn Header="Đổi mật khẩu" Binding="{Binding MustChangePassword}" ElementStyle="{StaticResource MaterialDesignDataGridCheckBoxColumnStyle}" EditingElementStyle="{StaticResource MaterialDesignDataGridCheckBoxColumnEditingStyle}"/>
+              <DataGridCheckBoxColumn Header="Mật khẩu tạm" Binding="{Binding MustChangePassword, Mode=OneWay}" ElementStyle="{StaticResource MaterialDesignDataGridCheckBoxColumnStyle}" EditingElementStyle="{StaticResource MaterialDesignDataGridCheckBoxColumnEditingStyle}"/>
             </DataGrid.Columns>
           </DataGrid>
           </DockPanel>
           <Border Grid.Column="1" Style="{StaticResource SurfaceCard}">
-            <DockPanel>
+            <Grid>
+            <StackPanel x:Name="StaffPlaceholder" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="12">
+              <Border Width="64" Height="64" CornerRadius="32" Background="{StaticResource PosAccentSoft}" HorizontalAlignment="Center"><md:PackIcon Kind="AccountOutline" Width="30" Height="30" Foreground="{StaticResource PosAccent}" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+              <TextBlock Text="Chọn một nhân viên trong danh sách để sửa, hoặc thêm nhân viên mới." TextWrapping="Wrap" TextAlignment="Center" Foreground="{StaticResource PosMuted}" Margin="0,14,0,16" />
+              <Button Style="{StaticResource PrimaryButton}" Padding="18,8" HorizontalAlignment="Center" Click="NewStaff_Click" Content="+ Thêm nhân viên mới" />
+            </StackPanel>
+            <DockPanel x:Name="StaffForm" Visibility="Collapsed">
               <Button Style="{StaticResource PrimaryButton}" x:Name="SaveStaff" Content="Tạo tài khoản" Padding="8" Click="CreateStaff_Click" DockPanel.Dock="Bottom" Margin="0,14,0,0" />
               <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel>
-                  <TextBlock Text="Quản lý nhân viên" FontWeight="Bold" Margin="0,0,0,12" />
+                  <TextBlock x:Name="StaffTitle" Text="Nhân viên mới" FontWeight="Bold" Margin="0,0,0,12" />
                   <TextBox md:HintAssist.Hint="Tên đăng nhập" x:Name="StaffName" Margin="0,4,0,10" />
-                  <PasswordBox md:HintAssist.Hint="Mật khẩu mới (bỏ trống nếu không đổi)" x:Name="StaffPassword" Margin="0,4,0,10" />
-                  <PasswordBox md:HintAssist.Hint="Mã PIN 4–6 số để vào ca nhanh (bỏ trống nếu không đổi)" x:Name="StaffPin" MaxLength="6" InputScope="Number" Margin="0,4,0,10" />
-                  <TextBlock Text="Các thao tác nhanh (dành cho tài khoản đang chọn):" TextWrapping="Wrap" Margin="0,16,0,8" />
-                  <Button Content="Đặt lại mật khẩu tạm thời" Padding="8" Click="ResetPassword_Click" />
-                  <Button Content="Khóa / Mở khóa tài khoản" Padding="8" Margin="0,8,0,0" Click="ToggleStaff_Click" />
-                  <Button Content="Xóa tài khoản" Style="{StaticResource DangerButton}" Padding="8" Margin="0,24,0,0" Click="DeleteStaff_Click" />
+                  <PasswordBox md:HintAssist.Hint="Mật khẩu (tối thiểu 8 ký tự)" x:Name="StaffPassword" Margin="0,4,0,10" />
+                  <PasswordBox md:HintAssist.Hint="Mã PIN 4–6 số (không bắt buộc)" x:Name="StaffPin" MaxLength="6" InputScope="Number" Margin="0,4,0,10" />
+                  <TextBlock x:Name="StaffEditHint" Text="Bỏ trống mật khẩu hoặc PIN nếu không muốn đổi." TextWrapping="Wrap" FontSize="12" Opacity="0.7" Visibility="Collapsed" />
+                  <StackPanel x:Name="StaffActions" Visibility="Collapsed">
+                    <TextBlock Text="Thao tác với tài khoản này:" TextWrapping="Wrap" Margin="0,16,0,8" />
+                    <Button Content="Đặt lại mật khẩu tạm thời" Padding="8" Click="ResetPassword_Click" />
+                    <Button x:Name="ToggleStaffButton" Content="Khóa tài khoản" Padding="8" Margin="0,8,0,0" Click="ToggleStaff_Click" />
+                    <Button Content="Xóa tài khoản" Style="{StaticResource DangerButton}" Padding="8" Margin="0,24,0,0" Click="DeleteStaff_Click" />
+                  </StackPanel>
                 </StackPanel>
               </ScrollViewer>
             </DockPanel>
+            </Grid>
           </Border>
         </Grid>
       </TabItem>
@@ -185,7 +181,7 @@
             <Border Style="{StaticResource SurfaceCard}" Margin="0">
               <StackPanel>
                 <TextBlock Text="Sao lưu dữ liệu" FontWeight="Bold" FontSize="16" />
-                <TextBlock Text="App tự sao lưu mỗi ngày và sau mỗi lần chốt ca, giữ 14 bản gần nhất trên máy và đưa từng bản lên Supabase để máy hỏng không mất dữ liệu." Style="{StaticResource Hint}" />
+                
                 <TextBlock x:Name="BackupInfo" Margin="0,0,0,4" TextWrapping="Wrap" />
                 <TextBlock x:Name="CloudInfo" Margin="0,0,0,12" TextWrapping="Wrap" />
                 <Button x:Name="BackupNowButton" Style="{StaticResource PrimaryButton}" Content="Sao lưu ngay" Padding="8" Click="BackupNow_Click" />

@@ -35,6 +35,18 @@ public static class Toast
             Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 4, Opacity = 0.25 }
         };
         // Hosted in a borderless window so callers can notify from any screen without adding a host to every XAML.
+        // One window per owner is reused: creating a transparent window costs far more than the message itself,
+        // and quick adds would otherwise stack a new one per tap and make the till stutter.
+        var interval = TimeSpan.FromSeconds(action is not null ? 6 : error ? 4 : 2.5);
+        if (owner is not null && Live.TryGetValue(owner, out var live))
+        {
+            live.Timer.Stop();
+            live.Window.Content = card;
+            if (action is { } again) actionButton!.Click += (_, e) => { e.Handled = true; live.Window.Close(); again.Run(); };
+            live.Timer.Interval = interval;
+            live.Timer.Start();
+            return;
+        }
         var toast = new Window
         {
             WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent,
@@ -49,12 +61,15 @@ public static class Toast
             toast.Left = area.Right - toast.ActualWidth - 12;
             toast.Top = area.Bottom - toast.ActualHeight - 12;
         };
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(action is not null ? 6 : error ? 4 : 2.5) };
+        var timer = new DispatcherTimer { Interval = interval };
         timer.Tick += (_, _) => { timer.Stop(); toast.Close(); };
-        toast.Closed += (_, _) => timer.Stop();
+        toast.Closed += (_, _) => { timer.Stop(); if (owner is not null) Live.Remove(owner); };
+        if (owner is not null) Live[owner] = (toast, timer);
         toast.Show();
         timer.Start();
     }
+
+    private static readonly Dictionary<Window, (Window Window, DispatcherTimer Timer)> Live = new();
 
     private static MaterialDesignThemes.Wpf.PackIcon Icon(bool error) => new()
     {

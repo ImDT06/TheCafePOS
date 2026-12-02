@@ -18,6 +18,8 @@ internal sealed class TestHost : IDisposable
 
     public DataStoreService Store => _services.GetRequiredService<DataStoreService>();
     public AuthService Auth => _services.GetRequiredService<AuthService>();
+    /// <summary>A second auth service over the same database, like the next app launch would create.</summary>
+    public AuthService Restart() => new(_services.GetRequiredService<LocalDatabase>(), () => Store.CurrentShift, Store.HasStaffHistory);
 
     public void Dispose()
     {

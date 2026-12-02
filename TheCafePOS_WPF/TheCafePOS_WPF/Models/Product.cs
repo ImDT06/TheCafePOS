@@ -13,9 +13,6 @@ namespace TheCafePOS_WPF.Models
         public bool IsActive { get; set; } = true;
     // Temporarily unavailable (e.g. ingredient ran out today); still shown on the menu, unlike IsActive = false.
     public bool IsSoldOut { get; set; }
-    // Set when IsSoldOut came from an empty ingredient, so restocking can clear it again.
-    public bool SoldOutByStock { get; set; }
-    public List<RecipeLine> Recipe { get; set; } = new();
     // Price shown struck through next to BasePrice (e.g. combo deals); 0 = none.
     public decimal OriginalPrice { get; set; }
     // Extra menu sections the product also appears in, like "Món Mới Phải Thử" on The Coffee House.

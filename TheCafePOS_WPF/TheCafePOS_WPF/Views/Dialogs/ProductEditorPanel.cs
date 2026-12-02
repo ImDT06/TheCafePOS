@@ -17,6 +17,8 @@ public sealed class ProductEditorPanel : EditorPanel
     private readonly TextBox _name, _price;
     private readonly ComboBox _category;
     private readonly CheckBox _active, _soldOut;
+    // One box per other category: the item also shows in those menu sections, e.g. "Món Mới Phải Thử".
+    private readonly List<CheckBox> _featured = new();
     private string _imageUrl = "";
 
     public ProductEditorPanel(string productId, ICatalogService catalog, IDialogFactory dialogs)
@@ -48,17 +50,26 @@ public sealed class ProductEditorPanel : EditorPanel
         TouchInput.SetNumeric(_price, true); TouchInput.SetLabel(_price, "Giá cơ bản của món");
         _active = new CheckBox { Content = "Đang bán (bỏ chọn để ẩn khỏi thực đơn)", IsChecked = existing?.IsActive ?? true, Margin = new Thickness(0, 4, 0, 6) };
         _soldOut = new CheckBox { Content = "Hết hàng tạm thời (vẫn hiện, làm mờ)", IsChecked = existing?.IsSoldOut ?? false, Margin = new Thickness(0, 4, 0, 10) };
-        foreach (var field in new UIElement[] { _name, _category, _price, _active, _soldOut }) form.Children.Add(field);
+        var featuredPanel = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
+        foreach (var c in _catalog.Categories.OrderBy(c => c.DisplayOrder))
+        {
+            var box = new CheckBox { Content = c.Name, Tag = c.Id, IsChecked = existing?.FeaturedCategoryIds.Contains(c.Id) == true, Margin = new Thickness(0, 0, 14, 0) };
+            _featured.Add(box); featuredPanel.Children.Add(box);
+        }
+        // The main category is where the item already is, so it is not offered as an extra section.
+        void SyncFeatured() { foreach (var box in _featured) { bool main = (string)box.Tag == _category.SelectedValue as string; box.Visibility = main ? Visibility.Collapsed : Visibility.Visible; if (main) box.IsChecked = false; } }
+        _category.SelectionChanged += (_, _) => SyncFeatured();
+        SyncFeatured();
+        var featuredLabel = new TextBlock { Text = "Hiện thêm ở mục (ví dụ Món Mới Phải Thử):", Margin = new Thickness(0, 4, 0, 4), TextWrapping = TextWrapping.Wrap };
+        foreach (var field in new UIElement[] { _name, _category, featuredLabel, featuredPanel, _price, _active, _soldOut }) form.Children.Add(field);
 
         if (existing is not null)
         {
             var configure = new Button { Content = "Cấu hình size / topping / đường đá…", Padding = new Thickness(8), Margin = new Thickness(0, 8, 0, 0) };
             configure.Click += (_, _) => { if (Current() is Product p && dialogs.Create<ProductConfigurationWindow>(Owner, p).ShowDialog() == true) Toast.Show(Owner!, "Đã lưu cấu hình."); };
-            var recipe = new Button { Content = "Công thức (định lượng nguyên liệu)…", Padding = new Thickness(8), Margin = new Thickness(0, 8, 0, 0) };
-            recipe.Click += (_, _) => { if (Current() is Product p && dialogs.Create<RecipeWindow>(Owner, p).ShowDialog() == true) Toast.Show(Owner!, "Đã lưu công thức."); };
-            form.Children.Add(configure); form.Children.Add(recipe);
+            form.Children.Add(configure);
         }
-        else form.Children.Add(new TextBlock { Text = "Lưu món trước, rồi chọn lại món để cấu hình size, topping và công thức.", Style = (Style)FindResource("Hint"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
+        else form.Children.Add(new TextBlock { Text = "Lưu món trước, rồi chọn lại món để cấu hình size và topping.", Style = (Style)FindResource("Hint"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
         ShowImage(existing?.ImageUrl ?? "");
         Form = form;
         Loaded += (_, _) => _name.Focus();
@@ -75,6 +86,7 @@ public sealed class ProductEditorPanel : EditorPanel
         var product = Current() is Product stored ? JsonSerializer.Deserialize<Product>(JsonSerializer.Serialize(stored))! : new Product();
         product.Name = _name.Text.Trim(); product.BasePrice = basePrice; product.CategoryId = _category.SelectedValue as string ?? "";
         product.IsActive = _active.IsChecked == true; product.IsSoldOut = _soldOut.IsChecked == true; product.ImageUrl = _imageUrl;
+        product.FeaturedCategoryIds = _featured.Where(b => b.IsChecked == true && b.Visibility == Visibility.Visible).Select(b => (string)b.Tag).ToList();
         _catalog.SaveProduct(product);
     }
 

@@ -58,15 +58,6 @@ public partial class DataStoreService
                     pack.StockQuantity -= move.Change;
                     RecordStockMovement(pack, before, "Hủy đơn", $"Hủy đơn #{order.DailyOrderNumber:D2}", order.Id);
                 }
-            string tag = $"Đơn #{order.DailyOrderNumber:D2}";
-            foreach (var move in IngredientMovements.Where(m => m.Type == "Bán hàng" && m.Reason.StartsWith(tag + " ") && m.At.Date == order.CreatedAt.Date).ToList())
-                if (Ingredients.FirstOrDefault(i => i.Id == move.IngredientId) is { } ing)
-                {
-                    ing.Stock -= move.Change;
-                    IngredientMovements.Add(new IngredientMovement { IngredientId = ing.Id, IngredientName = ing.Name, Type = "Hủy đơn", Change = -move.Change, After = ing.Stock, Reason = tag, Operator = _auth.CurrentUser?.Username ?? "" });
-                }
-            // The customer did not get the order, so the voucher can be used again.
-            if (FindVoucher(order.VoucherCode) is { UsedCount: > 0 } voucher) voucher.UsedCount--;
             order.FulfillmentStatus = "Dừng phục vụ";
             // Payment stays "Completed": the full refund entry already nets the revenue to zero in reports.
             order.IsCancelled = true;

@@ -1,4 +1,4 @@
-﻿using TheCafePOS_WPF.Models;
+using TheCafePOS_WPF.Models;
 using TheCafePOS_WPF.Services;
 
 internal static class ManagementRegression
@@ -69,21 +69,26 @@ internal static class ManagementRegression
         Check(member.Phone == "0912345678" && store.FindCustomer("0912-345-678") == member, "Phone numbers are normalized for lookup");
         var promoCategory = new Category { Name = "Mgmt loyalty" };
         store.SaveCategory(promoCategory);
-        var loyaltyDrink = new Product { Name = "Mgmt loyalty food", CategoryId = promoCategory.Id, BasePrice = 50000, IsRetailItem = true, Sizes = new() };
+        var loyaltyDrink = new Product { Name = "Mgmt loyalty drink", CategoryId = promoCategory.Id, BasePrice = 50000 };
         store.SaveProduct(loyaltyDrink);
-        var line = OrderConfigurationService.Create(loyaltyDrink, "", 100, 100, 1, Array.Empty<(string, int)>(), "", store.Products);
+        var line = OrderConfigurationService.Create(loyaltyDrink, "M", 100, 100, 1, Array.Empty<(string, int)>(), "", store.Products);
+        var stampSettings = store.Settings;
+        stampSettings.StampsForReward = 2;
+        store.SaveSettings(stampSettings);
         store.OpenShift(0);
         var first = store.Checkout(new[] { line }, "Cash", 50000, "loyalty-1", customerPhone: member.Phone);
-        Check(first.PointsEarned == 5 && member.Points == 5 && member.VisitCount == 1, "Member earns 1 point per 10k paid");
-        Reject(() => store.Checkout(new[] { line }, "Cash", 50000, "loyalty-over", customerPhone: member.Phone, redeemPoints: 6), "Cannot redeem more points than owned");
-        var now = DataStoreService.CafeNow;
+        Check(first.StampsEarned == 1 && member.Stamps == 1 && member.VisitCount == 1, "Member earns one stamp per drink");
+        Reject(() => store.Checkout(new[] { line }, "Cash", 50000, "loyalty-early", customerPhone: member.Phone, useReward: true), "Reward needs enough stamps");
+        store.Checkout(new[] { line }, "Cash", 50000, "loyalty-2", customerPhone: member.Phone);
         store.SavePromotion(new Promotion { Name = "Test giờ vàng", IsActive = true, Percent = 10, Start = TimeSpan.Zero, End = new TimeSpan(23, 59, 59) });
-        var second = store.Checkout(new[] { line }, "Cash", 50000, "loyalty-2", customerPhone: member.Phone, redeemPoints: 5);
-        Check(second.PromotionAmount == 5000 && second.LoyaltyAmount == 5000 && second.TotalAmount == 40000, "Promotion and redeemed points both reduce the total");
-        Check(member.Points == 4, "Redeemed points are deducted and new points earned on the net total");
-        auth.Approve("mgmt-owner", "OwnerPass!2026", DataStoreService.RefundAction("refund-loyalty", second.Id, 40000, "Khách trả món", ""));
-        store.RefundOrder("refund-loyalty", second.Id, 40000, "Khách trả món", "");
-        Check(member.Points == 5, "Full refund revokes earned points and returns redeemed points");
+        var second = store.Checkout(new[] { line }, "Cash", 50000, "loyalty-3", customerPhone: member.Phone, useReward: true);
+        Check(second.PromotionAmount == 5000 && second.RewardAmount == 20000 && second.TotalAmount == 25000, "Promotion and the stamp reward both reduce the total");
+        Check(member.Stamps == 1, "Reward spends its stamps and the order stamps its own drink");
+        auth.Approve("mgmt-owner", "OwnerPass!2026", DataStoreService.RefundAction("refund-loyalty", second.Id, 25000, "Khách trả món", ""));
+        store.RefundOrder("refund-loyalty", second.Id, 25000, "Khách trả món", "");
+        Check(member.Stamps == 2, "Full refund takes back the new stamp and returns the used ones");
+        stampSettings.StampsForReward = 10;
+        store.SaveSettings(stampSettings);
         store.SavePromotion(new Promotion { Id = store.Promotions[0].Id, Name = "Test giờ vàng", IsActive = false, Percent = 10, Start = TimeSpan.Zero, End = new TimeSpan(23, 59, 59) });
         store.CloseShift(store.CompletedOrders.Where(o => o.ShiftId == store.CurrentShift.Id && o.PaymentMethod == "Cash").Sum(o => o.TotalAmount));
 
@@ -98,21 +103,14 @@ internal static class ManagementRegression
         Check(store.FindCustomer("0987654321") is null, "Member can be deleted");
         Reject(() => store.DeleteCustomer("0987654321"), "Deleting a missing member is rejected");
 
-        // Ingredient inventory by recipe
-        var beans = new Ingredient { Name = "Mgmt beans", Unit = "g", WarningThreshold = 5 };
-        store.SaveIngredient(beans);
-        store.SaveRecipe(loyaltyDrink.Id, new() { new RecipeLine { IngredientId = beans.Id, Amount = 10 } });
-        store.AdjustIngredient(beans.Id, "Nhập kho", 25, "Mgmt receipt");
-        Reject(() => store.DeleteIngredient(beans.Id), "Ingredient used in a recipe cannot be deleted");
+        // Sold out is marked by hand
         store.OpenShift(0);
         var twoUnits = OrderConfigurationService.Clone(line); twoUnits.Quantity = 2;
-        store.Checkout(new[] { twoUnits }, "Cash", 100000, "recipe-1");
-        Check(store.Ingredients.Single(i => i.Id == beans.Id).Stock == 5 && !store.Products.Single(p => p.Id == loyaltyDrink.Id).IsSoldOut, "Sale deducts recipe quantity");
-        store.Checkout(new[] { line }, "Cash", 50000, "recipe-2");
-        Check(store.Products.Single(p => p.Id == loyaltyDrink.Id) is { IsSoldOut: true, SoldOutByStock: true }, "Empty ingredient marks product sold out");
-        Reject(() => store.Checkout(new[] { line }, "Cash", 50000, "recipe-3"), "Sold-out product cannot be sold");
-        store.AdjustIngredient(beans.Id, "Nhập kho", 20, "Mgmt receipt 2");
-        Check(!store.Products.Single(p => p.Id == loyaltyDrink.Id).IsSoldOut && store.Ingredients.Single(i => i.Id == beans.Id).Stock == 15, "Restock reopens product automatically");
+        store.Checkout(new[] { twoUnits }, "Cash", 100000, "soldout-1");
+        store.SetProductSoldOut(loyaltyDrink.Id, true);
+        Reject(() => store.Checkout(new[] { line }, "Cash", 50000, "soldout-2"), "Sold-out product cannot be sold");
+        store.SetProductSoldOut(loyaltyDrink.Id, false);
+        store.Checkout(new[] { line }, "Cash", 50000, "soldout-3");
         store.CloseShift(store.CompletedOrders.Where(o => o.ShiftId == store.CurrentShift.Id && o.PaymentMethod == "Cash").Sum(o => o.TotalAmount));
 
         // Channels, promotions, cancellation, settings
@@ -134,11 +132,10 @@ internal static class ManagementRegression
         store.SavePromotion(new Promotion { Type = "Combo", Name = "Combo bánh", IsActive = true, ProductIds = new() { loyaltyDrink.Id, cheap.Id }, ComboPrice = 60000, Start = TimeSpan.Zero, End = new TimeSpan(23, 59, 59) });
         Check(store.PromotionsFor(new[] { line, cheapLine }, DataStoreService.CafeNow).Amount == 10000, "Combo charges the fixed combo price");
         store.DeletePromotion(store.Promotions.Single(p => p.Type == "Combo").Id);
-        decimal beansBefore = store.Ingredients.Single(i => i.Id == beans.Id).Stock;
         var toCancel = store.Checkout(new[] { line }, "Cash", 50000, "cancel-1");
         auth.Approve("mgmt-owner", "OwnerPass!2026", DataStoreService.RefundAction("cancel-refund", toCancel.Id, toCancel.TotalAmount, DataStoreService.CancelReason("Khách đổi ý"), ""));
         store.CancelOrder("cancel-refund", toCancel.Id, "Khách đổi ý", "");
-        Check(toCancel.IsCancelled && toCancel.RefundedAmount == toCancel.TotalAmount && store.Ingredients.Single(i => i.Id == beans.Id).Stock == beansBefore, "Cancelling refunds in full and returns ingredients");
+        Check(toCancel.IsCancelled && toCancel.RefundedAmount == toCancel.TotalAmount, "Cancelling refunds in full");
         var report = ReportService.Build(store.CompletedOrders, DateTime.Today, DateTime.Today, store.CurrentShift.Id, store.Refunds, store.CashEntries);
         Check(report.Orders.Contains(toCancel) && report.Refunds.Count(r => r.OrderId == toCancel.Id) == 1 && report.Refunds.Single(r => r.OrderId == toCancel.Id).Amount == toCancel.TotalAmount, "Cancelled order stays in sales once and is netted by exactly one full refund");
         string xlsx = Path.Combine(Path.GetTempPath(), $"mgmt-{Guid.NewGuid():N}.xlsx");

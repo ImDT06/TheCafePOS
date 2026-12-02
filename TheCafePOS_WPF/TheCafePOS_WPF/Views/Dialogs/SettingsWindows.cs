@@ -30,6 +30,10 @@ public sealed class StoreSettingsWindow : Window
         var vat = Field(s.VatPercent.ToString()); TouchInput.SetNumeric(vat, true);
         var vatIncluded = new CheckBox { Content = "Giá trên thực đơn đã gồm VAT (hóa đơn chỉ hiển thị phần thuế)", IsChecked = s.PricesIncludeVat, Margin = new Thickness(0, 0, 0, 8) };
         var footer = Field(s.ReceiptFooter);
+        var bestFirst = new CheckBox { Content = "Món bán chạy lên đầu danh sách \"Tất cả\" (bỏ chọn: theo danh mục, A→Z)", IsChecked = s.BestSellersFirst, Margin = new Thickness(0, 4, 0, 8) };
+        var autoLock = Field(s.AutoLockMinutes.ToString()); TouchInput.SetNumeric(autoLock, true);
+        var stamps = Field(s.StampsForReward.ToString()); TouchInput.SetNumeric(stamps, true);
+        var reward = Field(s.StampRewardAmount.ToString("0")); TouchInput.SetNumeric(reward, true);
         var channels = new ObservableCollection<SalesChannel>(s.Channels);
         var grid = new DataGrid { ItemsSource = channels, AutoGenerateColumns = false, CanUserAddRows = false, Height = 180 };
         EmptyState.SetText(grid, "Chưa có kênh — bấm + Thêm kênh");
@@ -45,26 +49,39 @@ public sealed class StoreSettingsWindow : Window
             {
                 if (!int.TryParse(limit.Text, out var l) || l is < 0 or > 100) throw FieldError.Mark(limit, "Nhập từ 0 đến 100.");
                 if (!int.TryParse(vat.Text, out var v) || v is < 0 or > 10) throw FieldError.Mark(vat, "Nhập VAT từ 0 đến 10%.");
-                _settings.SaveSettings(new StoreSettings { ShopName = name.Text.Trim(), Address = address.Text.Trim(), Phone = phone.Text.Trim(), OpeningHours = hours.Text.Trim(), CashierDiscountLimitPercent = l, VatPercent = v, PricesIncludeVat = vatIncluded.IsChecked == true, ReceiptFooter = footer.Text.Trim(), Channels = channels.Select(c => new SalesChannel { Name = c.Name.Trim(), MarkupPercent = c.MarkupPercent, IsActive = c.IsActive }).ToList() });
+                if (!int.TryParse(autoLock.Text, out var lockMinutes) || lockMinutes is < 0 or > 120) throw FieldError.Mark(autoLock, "Nhập từ 0 đến 120 phút.");
+                if (!int.TryParse(stamps.Text, out var stampCount) || stampCount is < 1 or > 50) throw FieldError.Mark(stamps, "Nhập từ 1 đến 50 ly.");
+                if (!decimal.TryParse(reward.Text, out var rewardAmount) || rewardAmount < 1000 || rewardAmount > 1_000_000 || rewardAmount != decimal.Truncate(rewardAmount)) throw FieldError.Mark(reward, "Nhập số nguyên từ 1.000 đến 1.000.000đ.");
+                _settings.SaveSettings(new StoreSettings { ShopName = name.Text.Trim(), Address = address.Text.Trim(), Phone = phone.Text.Trim(), OpeningHours = hours.Text.Trim(), CashierDiscountLimitPercent = l, VatPercent = v, PricesIncludeVat = vatIncluded.IsChecked == true, ReceiptFooter = footer.Text.Trim(), AutoLockMinutes = lockMinutes, BestSellersFirst = bestFirst.IsChecked == true, StampsForReward = stampCount, StampRewardAmount = rewardAmount, Channels = channels.Select(c => new SalesChannel { Name = c.Name.Trim(), MarkupPercent = c.MarkupPercent, IsActive = c.IsActive }).ToList() });
                 if (Embedded.IsEmbedded(this)) Toast.Show(Embedded.HostOf(this), "Đã lưu cài đặt cửa hàng.");
                 else DialogResult = true;
             }
             catch (InvalidOperationException ex) { Toast.Show(Embedded.HostOf(this), ex.Message, true); }
         }, "PrimaryButton", 48);
         save.IsDefault = true;
+        // Short groups that fold away, so the page is not one long scroll; the shop details start open.
+        Expander Group(string title, string hint, bool open, params UIElement[] fields)
+        {
+            var body = new StackPanel { Margin = new Thickness(0, 4, 0, 8) };
+            if (hint.Length > 0) body.Children.Add(PosUi.Text(hint, 13, color: PosUi.Muted));
+            foreach (var f in fields) body.Children.Add(f);
+            return new Expander { Header = PosUi.Text(title, 16, true), IsExpanded = open, Content = body, Margin = new Thickness(0, 0, 0, 8) };
+        }
+        UIElement Pair(string l, UIElement left, string r, UIElement right) => new UniformGrid { Columns = 2, Children = { new StackPanel { Margin = new Thickness(0, 0, 6, 0), Children = { PosUi.Text(l), left } }, new StackPanel { Margin = new Thickness(6, 0, 0, 0), Children = { PosUi.Text(r), right } } } };
         var form = new StackPanel
         {
             Children =
             {
-                PosUi.Text("Thông tin cửa hàng", 17, true), PosUi.Text("Hiển thị trên tiêu đề màn bán hàng và file báo cáo.", 13, color: PosUi.Muted),
-                PosUi.Text("Tên quán"), name, PosUi.Text("Địa chỉ"), address,
-                new UniformGrid { Columns = 2, Children = { new StackPanel { Margin = new Thickness(0, 0, 6, 0), Children = { PosUi.Text("Số điện thoại"), phone } }, new StackPanel { Margin = new Thickness(6, 0, 0, 0), Children = { PosUi.Text("Giờ mở cửa"), hours } } } },
-                PosUi.Text("Phân quyền giảm giá", 17, true), PosUi.Text("Nhân viên được tự giảm tối đa % này của tạm tính; vượt mức cần chủ quán duyệt. Chủ quán không bị giới hạn. Đặt 0 để mọi khoản giảm của nhân viên đều cần duyệt.", 13, color: PosUi.Muted),
-                PosUi.Text("Hạn mức nhân viên (%)"), limit,
-                PosUi.Text("Thuế & hóa đơn", 17, true), PosUi.Text("VAT tính trên số tiền sau mọi khoản giảm, làm tròn đến đồng. Đặt 0 để tắt.", 13, color: PosUi.Muted),
-                PosUi.Text("Thuế VAT (%)"), vat, vatIncluded, PosUi.Text("Lời chào cuối hóa đơn"), footer,
-                PosUi.Text("Kênh bán (app giao hàng)", 17, true), PosUi.Text("Đơn từ app được cộng % phụ thu vào giá, ghi nhận thanh toán qua nền tảng (không vào ngăn kéo), không áp dụng khuyến mãi/điểm của quán.", 13, color: PosUi.Muted),
-                grid, new UniformGrid { Columns = 2, Margin = new Thickness(-4, 6, -4, 0), Children = { add, remove } }
+                Group("Thông tin cửa hàng", "", true,
+                    PosUi.Text("Tên quán"), name, PosUi.Text("Địa chỉ"), address, Pair("Số điện thoại", phone, "Giờ mở cửa", hours), PosUi.Text("Lời chào cuối hóa đơn"), footer, bestFirst),
+                Group("Tích ly & giảm giá", "", false,
+                    Pair("Số ly cần tích", stamps, "Số tiền giảm (đ)", reward), PosUi.Text("Hạn mức giảm giá tay của nhân viên (%)"), limit),
+                Group("Thuế VAT", "", false,
+                    PosUi.Text("Thuế VAT (%)"), vat, vatIncluded),
+                Group("Khóa máy", "", false,
+                    PosUi.Text("Tự khóa sau (phút)"), autoLock),
+                Group("Kênh bán (app giao hàng)", "", false,
+                    grid, new UniformGrid { Columns = 2, Margin = new Thickness(-4, 6, -4, 0), Children = { add, remove } })
             }
         };
         var root = new DockPanel { Margin = new Thickness(18) };
@@ -159,7 +176,7 @@ public sealed class PromotionsWindow : Window
         DockPanel.SetDock(newBtn, Dock.Bottom);
         left.Children.Add(newBtn); left.Children.Add(_list);
         var side = new Border { Padding = new Thickness(14), Background = System.Windows.Media.Brushes.White, CornerRadius = new CornerRadius(8), Child = new ScrollViewer { Content = form, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } };
-        var head = new StackPanel { Margin = new Thickness(0, 0, 0, 10), Children = { PosUi.Text("Chương trình khuyến mãi", 24, true), PosUi.Text("Tất cả chương trình đang bật và đúng khung giờ được cộng dồn, tự áp dụng khi bán tại quầy (không cần duyệt).", 13, color: PosUi.Muted) } };
+        var head = new StackPanel { Margin = new Thickness(0, 0, 0, 10), Children = { PosUi.Text("Chương trình khuyến mãi", 24, true) } };
         var root = new DockPanel { Margin = new Thickness(18) };
         DockPanel.SetDock(head, Dock.Top); DockPanel.SetDock(left, Dock.Left);
         root.Children.Add(head); root.Children.Add(left); root.Children.Add(side);

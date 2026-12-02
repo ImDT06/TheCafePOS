@@ -18,7 +18,7 @@ internal static class CartViewModelRegression
         store.SetProductSoldOut(soldOut.Id, true);
         OrderItem Make(int quantity) => OrderConfigurationService.Create(product, "M", 100, 100, quantity, Array.Empty<(string, int)>(), "", store.Products);
 
-        var vm = new MainViewModel(store, store, store, store, store, store, auth, TestHost.Holds, TestHost.Stickers, store);
+        var vm = new MainViewModel(store, store, store, store, store, store, auth, TestHost.Holds, TestHost.Stickers);
         var messages = new List<PosMessage>();
         var changed = new List<string?>();
         vm.MessageRaised += (_, m) => messages.Add(m);
@@ -100,7 +100,7 @@ internal static class CartViewModelRegression
 
         // Channels and adjustments
         vm.AddItem(Make(2));
-        vm.SetCustomer("0900000000", 0);
+        vm.SetCustomer("0900000000");
         vm.ApplyDiscount(5000, "Khách quen");
         vm.SetServiceTypeCommand.Execute(MainViewModel.DineIn);
         Check(vm.IsDineIn && !vm.IsTakeAway, "Service type command selects dine-in");

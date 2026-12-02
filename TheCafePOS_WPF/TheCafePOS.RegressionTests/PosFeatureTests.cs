@@ -555,12 +555,12 @@ public sealed class PosFeatureTests : IDisposable
         Assert.Equal(expected, MainViewModel.ShiftName(new DateTime(2026, 12, 2, hour, minute, 0)));
 
     [Fact]
-    public void Header_shows_who_runs_the_shift_since_when_and_for_how_long()
+    public void Header_shows_the_shift_since_when_and_for_how_long()
     {
         var vm = Vm();
         var start = Store.CurrentShift.StartTime;
         var (title, detail) = vm.ShiftHeader(start.AddHours(3).AddMinutes(12));
-        Assert.Equal($"{MainViewModel.ShiftName(start)} · {Store.CurrentShift.CashierName}", title);
+        Assert.Equal(MainViewModel.ShiftName(start), title);
         Assert.Equal($"{start:HH:mm} → nay · 3 giờ 12 phút", detail);
         Assert.Equal($"{start:HH:mm} → nay · 5 phút", vm.ShiftHeader(start.AddMinutes(5)).Detail);
 

@@ -31,9 +31,11 @@ public static class Toast
         var card = new Border
         {
             Child = row, CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 10, action is null ? 18 : 10, 10), Margin = new Thickness(12),
-            Background = error ? Palette.Danger : Palette.Brush("PosInk"),
-            Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 4, Opacity = 0.25 }
+            Background = error ? Palette.Danger : Palette.Brush("PosInk")
         };
+        // The shadow is a separate layer behind the card: an effect on the card would render the message as a blurry bitmap.
+        var framed = new Grid { Children = { new Border { CornerRadius = card.CornerRadius, Margin = card.Margin, Background = card.Background,
+            Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 4, Opacity = 0.25 } }, card } };
         // Hosted in a borderless window so callers can notify from any screen without adding a host to every XAML.
         // One window per owner is reused: creating a transparent window costs far more than the message itself,
         // and quick adds would otherwise stack a new one per tap and make the till stutter.
@@ -41,7 +43,7 @@ public static class Toast
         if (owner is not null && Live.TryGetValue(owner, out var live))
         {
             live.Timer.Stop();
-            live.Window.Content = card;
+            live.Window.Content = framed;
             if (action is { } again) actionButton!.Click += (_, e) => { e.Handled = true; live.Window.Close(); again.Run(); };
             live.Timer.Interval = interval;
             live.Timer.Start();
@@ -51,7 +53,7 @@ public static class Toast
         {
             WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent,
             ShowInTaskbar = false, ShowActivated = false, Topmost = owner?.Topmost ?? false, SizeToContent = SizeToContent.WidthAndHeight,
-            Owner = owner?.IsLoaded == true ? owner : null, Content = card
+            Owner = owner?.IsLoaded == true ? owner : null, Content = framed
         };
         if (action is { } act) actionButton!.Click += (_, e) => { e.Handled = true; toast.Close(); act.Run(); };
         toast.MouseLeftButtonUp += (_, _) => toast.Close();

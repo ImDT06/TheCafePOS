@@ -143,7 +143,8 @@ namespace TheCafePOS_WPF.ViewModels
         /// <summary>Shift name by its start: before 11:00 morning, before 17:00 afternoon, otherwise evening.</summary>
         public static string ShiftName(DateTime start) => start.Hour < 11 ? "Ca sáng" : start.Hour < 17 ? "Ca chiều" : "Ca tối";
 
-        /// <summary>Header line for the open shift, e.g. ("Ca sáng · lan", "07:02 → nay · 3 giờ 12 phút"); "Chưa mở ca" when closed.</summary>
+        /// <summary>Header line for the open shift, e.g. ("Ca sáng", "07:02 → nay · 3 giờ 12 phút"); "Chưa mở ca" when closed.
+        /// Who works which shift is arranged outside the till; the shift owner is still recorded for the cash count.</summary>
         public (string Title, string Detail) ShiftHeader(DateTime now)
         {
             var shift = _shifts.CurrentShift;
@@ -152,7 +153,7 @@ namespace TheCafePOS_WPF.ViewModels
             if (span < TimeSpan.Zero) span = TimeSpan.Zero;
             string length = span.TotalHours >= 1 ? $"{(int)span.TotalHours} giờ {span.Minutes} phút" : $"{span.Minutes} phút";
             string from = shift.StartTime.Date == now.Date ? $"{shift.StartTime:HH:mm}" : $"{shift.StartTime:HH:mm dd/MM}";
-            return ($"{ShiftName(shift.StartTime)} · {shift.CashierName}", $"{from} → nay · {length}");
+            return (ShiftName(shift.StartTime), $"{from} → nay · {length}");
         }
         public bool ShowOpenShiftHint => !ShiftOpen;
 
@@ -181,7 +182,7 @@ namespace TheCafePOS_WPF.ViewModels
                 // The order "exists" only once the first item is added; until then show guidance instead of a time.
                 if (CartStartedAt is not DateTime started) return ""; // the empty cart already says what to do
                 int minutes = (int)(DateTime.Now - started).TotalMinutes;
-                return $"Bắt đầu {started:HH:mm} ({(minutes < 1 ? "vừa xong" : $"{minutes} phút trước")})";
+                return $"{started:HH:mm} · {(minutes < 1 ? "vừa xong" : $"{minutes} phút")}";
             }
         }
         public string HeldOrdersText => $"Đơn giữ: {HeldOrderCount} (F9)";

@@ -34,6 +34,12 @@ namespace TheCafePOS_WPF
         // Bright green reads as "open" on the dark header; the palette greens are too dark or too pale there.
         private static readonly System.Windows.Media.SolidColorBrush OpenDot = new(System.Windows.Media.Color.FromRgb(0x4A, 0xDE, 0x80));
 
+        // While the sticker log is collapsed, keep exactly its bar's height free under the panels.
+        private void StickerLog_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (!StickerLog.IsExpanded && e.NewSize.Height > 0) StickerLogSpace.Height = e.NewSize.Height;
+        }
+
         private void UpdateWallClock()
         {
             var now = DateTime.Now;

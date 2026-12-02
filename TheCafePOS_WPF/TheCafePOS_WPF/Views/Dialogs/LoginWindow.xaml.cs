@@ -90,14 +90,14 @@ public partial class LoginWindow : Window
     private void ModePin_Checked(object sender, RoutedEventArgs e)
     {
         PinPanel.Visibility = Visibility.Visible;
-        PasswordEntry.Visibility = Visibility.Hidden;
+        PasswordEntry.Visibility = Visibility.Collapsed;
         ShowPinPick();
     }
 
     private void ModePassword_Checked(object sender, RoutedEventArgs e)
     {
         _pinUser = null;
-        PinPanel.Visibility = Visibility.Hidden;
+        PinPanel.Visibility = Visibility.Collapsed;
         PasswordEntry.Visibility = Visibility.Visible;
         ShowError("");
         Username.Focus();
@@ -107,7 +107,7 @@ public partial class LoginWindow : Window
     {
         _pinUser = null;
         PinPick.Visibility = Visibility.Visible;
-        PinEntry.Visibility = Visibility.Hidden;
+        PinEntry.Visibility = Visibility.Collapsed;
         ShowError("");
     }
 
@@ -116,7 +116,7 @@ public partial class LoginWindow : Window
         _pinUser = (string)((FrameworkElement)sender).Tag;
         PinTitle.Text = _pinUser;
         PinInitial.Text = _pinUser[..1].ToUpper(Vietnamese);
-        PinPick.Visibility = Visibility.Hidden;
+        PinPick.Visibility = Visibility.Collapsed;
         PinEntry.Visibility = Visibility.Visible;
         ShowError("");
         Pin.Clear(); Pin.Focus();

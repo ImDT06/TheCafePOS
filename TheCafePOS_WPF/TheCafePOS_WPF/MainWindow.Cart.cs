@@ -26,17 +26,20 @@ public partial class MainWindow
             b.Click += (_, _) => { popup.IsOpen = false; run(); };
             return b;
         }
-        popup.Child = new Border
+        // Shadow on its own layer: an effect on the menu itself would render its text as a blurry bitmap.
+        var shadow = new Border { Background = System.Windows.Media.Brushes.White, CornerRadius = new CornerRadius(10), Margin = new Thickness(8),
+            Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 14, ShadowDepth = 3, Opacity = 0.18 } };
+        var menu = new Border
         {
             Background = System.Windows.Media.Brushes.White, CornerRadius = new CornerRadius(10), Padding = new Thickness(4), Margin = new Thickness(8), Width = 230,
             BorderBrush = Core.Palette.Border, BorderThickness = new Thickness(1),
-            Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 14, ShadowDepth = 3, Opacity = 0.18 },
             Child = new StackPanel { Children =
             {
                 Item(MaterialDesignThemes.Wpf.PackIconKind.PencilOutline, "Sửa tùy chọn", "Size, đường, đá, topping, ghi chú", true, () => EditCartItem(new Button { Tag = item }, false)),
                 Item(MaterialDesignThemes.Wpf.PackIconKind.CallSplit, "Tách 1 sản phẩm", item.Quantity > 1 ? "Để chỉnh riêng 1 ly trong dòng này" : "Cần số lượng từ 2 trở lên", item.Quantity > 1, () => EditCartItem(new Button { Tag = item }, true))
             } }
         };
+        popup.Child = new Grid { Children = { shadow, menu } };
         popup.IsOpen = true;
     }
     private void SplitCartItem_Click(object sender, RoutedEventArgs e) => EditCartItem(sender, true);

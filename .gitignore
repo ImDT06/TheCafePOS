@@ -16,3 +16,6 @@ artifacts/
 *.db
 *.db-shm
 *.db-wal
+
+# Test run output (blame dumps, logs)
+TestResults/

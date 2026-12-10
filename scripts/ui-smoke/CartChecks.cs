@@ -27,6 +27,13 @@ partial class Preview
             finally { if (window.IsVisible) window.Close(); }
         }), DispatcherPriority.ApplicationIdle);
         void CheckModal() { if (modalFailure != null) throw modalFailure; }
+        // Counter payment first asks about loyalty: skip that prompt, then act on the cash dialog behind it.
+        void InCash(Action<Window> action) => InModal<Window>(prompt =>
+        {
+            var skip = Descendants<Button>(prompt).Single(b => b.IsDefault);
+            InModal<Window>(action);
+            Click(skip);
+        });
 
         var product = store.Products.First(p => p.IsActive && p.IsBeverage && p.AllowedToppingIds.Count > 4);
         var search = (TextBox)main.FindName("TxtSearch"); search.Text = product.Name; Flush();
@@ -69,8 +76,8 @@ partial class Preview
             Click(RowButton(PackIconKind.DotsVertical));
             var root = PresentationSource.CurrentSources.Cast<PresentationSource>().Select(s => s.RootVisual)
                 .First(v => v != null && Descendants<TextBlock>(v).Any(t => t.Text == "Sửa tùy chọn"));
-            var border = Descendants<Border>(root).First(b => b.Parent is Popup);
-            return (Popup)border.Parent;
+            var content = Descendants<Grid>(root).First(g => g.Parent is Popup);
+            return (Popup)content.Parent;
         }
         var more = OpenMore();
         var actions = Descendants<Button>(more.Child).ToArray();
@@ -107,7 +114,7 @@ partial class Preview
         store.UpdateStock(cup.Id, "Kiểm kê", cupStock, "UI restore stock");
 
         var orderCount = store.CompletedOrders.Count;
-        InModal<Window>(cash =>
+        InCash(cash =>
         {
             Check(cash.Title == "Thanh toán tiền mặt", "Cash button opens the cash dialog");
             var amount = Descendants<TextBox>(cash).Single();
@@ -130,7 +137,7 @@ partial class Preview
         Check(cart.Items.Count == 2 && store.CompletedOrders.Count == orderCount, "Cancel cash payment preserves cart and orders");
 
         // Stock can change while a modal is open: final validation must preserve the draft on failure.
-        InModal<Window>(cash =>
+        InCash(cash =>
         {
             store.UpdateStock(cup.Id, "Kiểm kê", 0, "UI changed stock");
             Click(Descendants<Button>(cash).Single(b => b.IsDefault));
@@ -159,7 +166,7 @@ partial class Preview
             previewTimer.Stop();
             Render(completed, "OrderCompleteModal-countdown", completed.ActualWidth, completed.ActualHeight - 32);
         };
-        InModal<Window>(cash =>
+        InCash(cash =>
         {
             var amount = Descendants<TextBox>(cash).Single(); amount.Text = "200000";
             // Leave the success window open so its real three-second timer is exercised.

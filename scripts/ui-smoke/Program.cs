@@ -34,7 +34,7 @@ partial class Preview {
   var coffee=store.Products.Single(p=>p.Name=="Americano Classic");var item=OrderConfigurationService.Create(coffee,"M",100,100,2,Array.Empty<(string,int)>(),"Ít đá",store.Products);
   store.Checkout(new[]{item},"Cash",200000,"preview-order");services.GetRequiredService<HoldOrderService>().HoldOrder(new ObservableCollection<OrderItem>{item},110000,"Khách chờ bạn");
   var dialogs=services.GetRequiredService<TheCafePOS_WPF.Views.IDialogFactory>();
-  var windows=new Window[]{dialogs.Create<ManagementWindow>(null),dialogs.Create<FinanceWindow>(null),dialogs.Create<PackagingStatusModal>(null),dialogs.Create<ReportWindow>(null),dialogs.Create<HeldOrdersModal>(null),dialogs.Create<BlindDropModal>(null,store.ExpectedCash),dialogs.Create<PinApprovalModal>(null,"Hoàn tiền đơn #01 · 55.000đ"),dialogs.Create<PasswordWindow>(null),dialogs.Create<ProductConfigurationWindow>(null,coffee),new TheCafePOS_WPF.Core.NumberPad("500000",false),dialogs.Create<ReprintStickerModal>(null,(object)new[]{new PrintedStickerInfo{ProductName="Americano Classic",Index=1,Total=2},new PrintedStickerInfo{ProductName="Latte",Index=2,Total=2}}),dialogs.Create<LoginWindow>(null),dialogs.Create<VietQRModal>(null,110000m,1,"preview-order"),dialogs.Create<OptionCustomModal>(null,coffee),dialogs.Create<VouchersWindow>(null),dialogs.Create<PurchasingWindow>(null),dialogs.Create<StockReportWindow>(null),dialogs.Create<ReceiptWindow>(null,new TheCafePOS_WPF.Models.Order{DailyOrderNumber=7,SubtotalAmount=110000,VoucherCode="GIAM10",VoucherAmount=10000,VatPercent=8,VatAmount=7407,TotalAmount=100000,PaymentMethod="Mixed",TransferAmount=30000,CashGiven=100000,ChangeReturned=30000,Items={new TheCafePOS_WPF.Models.OrderItem{ProductName="Americano Classic",Size="M",SugarChoice="Ít ngọt",Quantity=2,BasePrice=55000}}},false)};
+  var windows=new Window[]{dialogs.Create<ManagementWindow>(null),dialogs.Create<FinanceWindow>(null),dialogs.Create<PackagingStatusModal>(null),dialogs.Create<ReportWindow>(null),dialogs.Create<HeldOrdersModal>(null),dialogs.Create<BlindDropModal>(null,store.ExpectedCash),dialogs.Create<PinApprovalModal>(null,"Hoàn tiền đơn #01 · 55.000đ"),dialogs.Create<PasswordWindow>(null),dialogs.Create<ProductConfigurationWindow>(null,coffee),new TheCafePOS_WPF.Core.NumberPad("500000",false),dialogs.Create<ReprintStickerModal>(null,(object)new[]{new PrintedStickerInfo{ProductName="Americano Classic",Index=1,Total=2},new PrintedStickerInfo{ProductName="Latte",Index=2,Total=2}}),dialogs.Create<LoginWindow>(null),dialogs.Create<VietQRModal>(null,110000m,1,"preview-order"),dialogs.Create<OptionCustomModal>(null,coffee),dialogs.Create<ReceiptWindow>(null,new TheCafePOS_WPF.Models.Order{DailyOrderNumber=7,SubtotalAmount=110000,DiscountAmount=10000,VatPercent=8,VatAmount=7407,TotalAmount=100000,PaymentMethod="Mixed",TransferAmount=30000,CashGiven=100000,ChangeReturned=30000,Items={new TheCafePOS_WPF.Models.OrderItem{ProductName="Americano Classic",Size="M",SugarChoice="Ít ngọt",Quantity=2,BasePrice=55000}}},false)};
   foreach(var window in windows){
    double width=double.IsNaN(window.Width)?600:window.Width;double height=double.IsNaN(window.Height)?650:window.Height-32;
    string name=window.GetType().Name;Render(window,name,width,height);
@@ -60,7 +60,7 @@ partial class Preview {
   for(int i=0;i<managementTabs.Items.Count;i++){managementTabs.SelectedIndex=i;Pump();var top=(TabItem)managementTabs.Items[i];CheckTab(top,"-"+i);
     if(top.Content is TabControl nested)for(int j=0;j<nested.Items.Count;j++){nested.SelectedIndex=j;Pump();CheckTab((TabItem)nested.Items[j],"-"+i+"-"+j);}}
   // Combo promotions are edited as slots; render the editor with that type picked.
-  managementTabs.SelectedIndex=3;Pump();((TabControl)((TabItem)managementTabs.Items[3]).Content).SelectedIndex=0;Pump();
+  managementTabs.SelectedIndex=3;Pump();
   var promoHost=(ContentControl)management.FindName("PromotionsHost");
   var promoType=Descendants<ComboBox>((DependencyObject)promoHost.Content).First(c=>c.ItemsSource is string[] types&&types.Contains("Combo"));
   promoType.SelectedItem="Combo";Pump();Render(management,"ManagementWindow-promotion-combo",1120,728);
@@ -125,9 +125,9 @@ partial class Preview {
   Check(cashBox.Text=="200000" && store.CompletedOrders.Count==orderCount,"Apply updates cash field without creating payment");
   cashHost.Close();
   TheCafePOS_WPF.Core.Toast.Show(main,"Đã thêm 2 × Combo Sắc Xinh - Matcha Latte Tây Bắc (M)",false,("Tùy chỉnh",()=>{}));Flush();
-  var addToast=Application.Current.Windows.OfType<Window>().Last(w=>w.IsVisible&&w.WindowStyle==WindowStyle.None&&w.Content is Border);Render(addToast,"Toast-added",Math.Max(320,addToast.ActualWidth),Math.Max(60,addToast.ActualHeight));addToast.Close();
+  var addToast=Application.Current.Windows.OfType<Window>().Last(w=>w.IsVisible&&w.WindowStyle==WindowStyle.None&&w.Content is Grid);Render(addToast,"Toast-added",Math.Max(320,addToast.ActualWidth),Math.Max(60,addToast.ActualHeight));addToast.Close();
   TheCafePOS_WPF.Core.Toast.Show(main,"Đã xóa Americano Classic khỏi đơn",false,("Hoàn tác",()=>{}));Flush();
-  var toastWindow=Application.Current.Windows.OfType<Window>().Last(w=>w.IsVisible&&w.WindowStyle==WindowStyle.None&&w.Content is Border);
+  var toastWindow=Application.Current.Windows.OfType<Window>().Last(w=>w.IsVisible&&w.WindowStyle==WindowStyle.None&&w.Content is Grid);
   Render(toastWindow,"Toast-undo",Math.Max(320,toastWindow.ActualWidth),Math.Max(60,toastWindow.ActualHeight));toastWindow.Close();
   CheckCartFlows(main, store);
   main.Close();app.Shutdown();

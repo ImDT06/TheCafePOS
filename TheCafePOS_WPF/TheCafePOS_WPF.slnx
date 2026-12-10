@@ -2,4 +2,5 @@
   <Project Path="TheCafePOS_WPF/TheCafePOS_WPF.csproj" />
   <Project Path="TheCafePOS.RegressionTests/TheCafePOS.RegressionTests.csproj" />
   <Project Path="TheCafePOS.UnitTests/TheCafePOS.UnitTests.csproj" />
+  <Project Path="TheCafePOS.SystemTests/TheCafePOS.SystemTests.csproj" />
 </Solution>

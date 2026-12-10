@@ -12,8 +12,8 @@ public record SalesReport(List<Order> Orders, List<ProductSales> Products, decim
     public List<CashEntry> CashEntries { get; init; } = new();
     public decimal Refunded => Refunds.Sum(r => r.Amount);
     public decimal NetRevenue => Revenue - Refunded;
-    public decimal CashRefunded => Refunds.Where(r => r.Method == "Cash").Sum(r => r.Amount);
-    public decimal TransferRefunded => Refunds.Where(r => r.Method == "VietQR").Sum(r => r.Amount);
+    public decimal CashRefunded => Refunds.Sum(r => r.DrawerAmount);
+    public decimal TransferRefunded => Refunds.Where(r => r.Method is "VietQR" or "Mixed").Sum(r => r.Amount - r.DrawerAmount);
     public decimal CashIn => CashEntries.Where(e => e.Type == "In").Sum(e => e.Amount);
     public decimal CashOut => CashEntries.Where(e => e.Type == "Out").Sum(e => e.Amount);
     public decimal AverageOrderValue => Orders.Count == 0 ? 0 : Revenue / Orders.Count;

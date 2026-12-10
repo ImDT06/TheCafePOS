@@ -12,6 +12,10 @@ public partial class DataStoreService
         if (string.IsNullOrWhiteSpace(reason) || reason.Length > 300) throw new InvalidOperationException("Nhập lý do từ 1 đến 300 ký tự.");
     }
     public RefundEntry RefundOrder(string id, string orderId, decimal amount, string reason, string reference)
+        => Refund(id, orderId, amount, reason, reference);
+
+    // alsoApply is saved in the same write as the refund, so both happen or neither does.
+    private RefundEntry Refund(string id, string orderId, decimal amount, string reason, string reference, Action<Order>? alsoApply = null)
     {
         RequireOpenShift();
         var previous = Refunds.FirstOrDefault(r => r.Id == id);
@@ -35,7 +39,7 @@ public partial class DataStoreService
         if (order.PaymentMethod is "VietQR" or "Mixed" && amount > cashBack && string.IsNullOrWhiteSpace(reference)) throw new InvalidOperationException("Nhập mã giao dịch chuyển khoản hoàn tiền đã thực hiện.");
         var approver = _auth.RequireApproval(RefundAction(id, orderId, amount, reason, reference));
         var entry = new RefundEntry { Id = id, OrderId = order.Id, ShiftId = CurrentShift.Id, Amount = amount, Method = order.PaymentMethod, CashAmount = order.PaymentMethod == "Mixed" ? cashBack : 0, Reason = reason.Trim(), Reference = reference.Trim(), Operator = _auth.CurrentUser!.Username, Approver = approver };
-        Mutate(() => { order.RefundedAmount += amount; Refunds.Add(entry); RevokeLoyalty(order, amount); });
+        Mutate(() => { order.RefundedAmount += amount; Refunds.Add(entry); RevokeLoyalty(order, amount); alsoApply?.Invoke(order); });
         return entry;
     }
     public static string CancelReason(string reason) => "Hủy đơn: " + reason.Trim();
@@ -48,21 +52,20 @@ public partial class DataStoreService
         if (order.FulfillmentStatus != "Chờ làm") throw new InvalidOperationException("Chỉ hủy được đơn chưa bắt đầu pha chế. Đơn đã làm hãy dùng hoàn tiền.");
         if (order.RefundedAmount > 0) throw new InvalidOperationException("Đơn đã hoàn một phần, không thể hủy.");
         if (string.IsNullOrWhiteSpace(reason)) throw new InvalidOperationException("Nhập lý do hủy đơn.");
-        var entry = RefundOrder(refundId, orderId, order.TotalAmount, CancelReason(reason), reference);
-        Mutate(() =>
-        {
-            foreach (var move in StockMovements.Where(m => m.OrderId == order.Id && m.Type == "Bán hàng").ToList())
-                if (PackagingInventory.FirstOrDefault(p => p.Id == move.PackagingId) is { } pack)
-                {
-                    int before = pack.StockQuantity;
-                    pack.StockQuantity -= move.Change;
-                    RecordStockMovement(pack, before, "Hủy đơn", $"Hủy đơn #{order.DailyOrderNumber:D2}", order.Id);
-                }
-            order.FulfillmentStatus = "Dừng phục vụ";
-            // Payment stays "Completed": the full refund entry already nets the revenue to zero in reports.
-            order.IsCancelled = true;
-        });
-        return entry;
+        return Refund(refundId, orderId, order.TotalAmount, CancelReason(reason), reference, StopCancelledOrder);
+    }
+    private void StopCancelledOrder(Order order)
+    {
+        foreach (var move in StockMovements.Where(m => m.OrderId == order.Id && m.Type == "Bán hàng").ToList())
+            if (PackagingInventory.FirstOrDefault(p => p.Id == move.PackagingId) is { } pack)
+            {
+                int before = pack.StockQuantity;
+                pack.StockQuantity -= move.Change;
+                RecordStockMovement(pack, before, "Hủy đơn", $"Hủy đơn #{order.DailyOrderNumber:D2}", order.Id);
+            }
+        order.FulfillmentStatus = "Dừng phục vụ";
+        // Payment stays "Completed": the full refund entry already nets the revenue to zero in reports.
+        order.IsCancelled = true;
     }
     public CashEntry RecordCash(string id, string type, decimal amount, string reason)
     {

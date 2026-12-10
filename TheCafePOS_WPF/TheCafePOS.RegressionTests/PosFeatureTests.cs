@@ -317,6 +317,49 @@ public sealed class PosFeatureTests : IDisposable
         Assert.Equal(drawer - 70000, Store.ExpectedCash);
     }
 
+    [Fact]
+    public void Report_splits_a_mixed_refund_into_cash_and_transfer()
+    {
+        Approve(AuthService.PaymentApprovalAction("mixed-report", 30000));
+        var order = Store.Checkout(Cart(1), "Mixed", 20000, "mixed-report", qrApproved: true, serviceType: "Tại chỗ", transferAmount: 30000);
+        Approve(DataStoreService.RefundAction("mr", order.Id, 50000, "Món lỗi", "FT1"));
+        Store.RefundOrder("mr", order.Id, 50000, "Món lỗi", "FT1");
+
+        var report = ReportService.Build(Store.CompletedOrders, Today, Today, refunds: Store.Refunds);
+        Assert.Equal(20000, report.CashRefunded);
+        Assert.Equal(30000, report.TransferRefunded);
+    }
+
+    [Fact]
+    public void Failed_cancel_save_changes_nothing_and_can_be_retried()
+    {
+        var order = Paid("atomic-cancel");
+        void Sql(string text)
+        {
+            using var connection = new SqliteConnection($"Data Source={TestHost.Database.DatabasePath}");
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = text;
+            command.ExecuteNonQuery();
+        }
+        // Refuses any save that contains a cancelled order, as if the app died at that write.
+        Sql("""CREATE TRIGGER block_cancel BEFORE UPDATE ON documents WHEN NEW.payload LIKE '%"IsCancelled":true%' BEGIN SELECT RAISE(ABORT, 'blocked'); END""");
+        void Cancel()
+        {
+            Approve(DataStoreService.RefundAction("ac", order.Id, order.TotalAmount, DataStoreService.CancelReason("Khách đổi ý"), ""));
+            Store.CancelOrder("ac", order.Id, "Khách đổi ý", "");
+        }
+
+        Assert.Throws<SqliteException>(Cancel);
+        Assert.Empty(Store.Refunds);
+        Assert.Equal(0, Store.CompletedOrders.Single(o => o.Id == order.Id).RefundedAmount);
+
+        Sql("DROP TRIGGER block_cancel");
+        Cancel();
+        Assert.True(Store.CompletedOrders.Single(o => o.Id == order.Id).IsCancelled);
+        Assert.Single(Store.Refunds);
+    }
+
     #endregion
 
     #region Split bill

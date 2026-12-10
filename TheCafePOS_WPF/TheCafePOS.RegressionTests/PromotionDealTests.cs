@@ -13,7 +13,7 @@ public sealed class PromotionDealTests
     private const string Owner = "deal-owner", OwnerPass = "DealPass!2026";
     private readonly string _dataDirectory = Path.Combine(Path.GetTempPath(), "thecafepos-tests", Guid.NewGuid().ToString("N"));
     private readonly Category _pizzas = new() { Name = "Deal pizzas" }, _drinks = new() { Name = "Deal drinks" };
-    private readonly Product _pizza, _bigPizza, _tea;
+    private Product _pizza = null!, _bigPizza = null!, _tea = null!;
     private DataStoreService Store => TestHost.Store;
     private static DateTime Today => DataStoreService.CafeNow.Date;
 

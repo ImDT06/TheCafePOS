@@ -1,20 +1,19 @@
 using Microsoft.Data.Sqlite;
-using Xunit;
 
 // Scenarios share TestHost, so they run one at a time.
-[assembly: CollectionBehavior(DisableTestParallelization = true)]
-
 /// <summary>
 /// Each test runs the real services over its own temporary database. "Restart" builds a fresh container
 /// over the same directory, so persistence is checked exactly as the next app launch would see it.
 /// </summary>
-public sealed class RegressionTests : IDisposable
+[TestFixture, FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
+public sealed class RegressionTests
 {
     private readonly string _dataDirectory = Path.Combine(Path.GetTempPath(), "thecafepos-tests", Guid.NewGuid().ToString("N"));
 
     private void Start() => TestHost.Start(_dataDirectory);
 
-    public void Dispose()
+    [TearDown]
+    public void TearDown()
     {
         TestHost.Stop();
         SqliteConnection.ClearAllPools();
@@ -22,7 +21,7 @@ public sealed class RegressionTests : IDisposable
         catch (IOException) { } // a leftover temp folder must not fail the run
     }
 
-    [Fact]
+    [Test]
     public void Core_sales_and_finance_survive_restarts()
     {
         Start(); CoreRegression.Run(reload: false);
@@ -31,31 +30,31 @@ public sealed class RegressionTests : IDisposable
         Start(); FinanceRegression.Run(true);
     }
 
-    [Fact]
+    [Test]
     public void Saved_login_survives_restart_until_revoked()
     {
         Start(); SessionRegression.Run(false);
         Start(); SessionRegression.Run(true);
     }
 
-    [Fact]
+    [Test]
     public void Checkout_validates_before_taking_payment() { Start(); CheckoutFlowRegression.Run(); }
 
-    [Fact]
+    [Test]
     public void Cart_view_model_follows_pos_rules() { Start(); CartViewModelRegression.Run(); }
 
-    [Fact]
+    [Test]
     public void Every_dialog_resolves_from_the_container() { Start(); DialogWiringRegression.Run(); }
 
-    [Fact]
+    [Test]
     public void Americano_menu_and_labels() { Start(); AmericanoRegression.Run(); }
 
-    [Fact]
+    [Test]
     public void Management_catalog_staff_and_inventory() { Start(); ManagementRegression.Run(); }
 
-    [Fact]
+    [Test]
     public void Menu_options_price_and_validate() { Start(); MenuOptionsRegression.Run(); }
 
-    [Fact]
+    [Test]
     public void Report_dashboard_totals() { Start(); ReportDashboardRegression.Run(); }
 }

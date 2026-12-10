@@ -123,7 +123,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-ui.ps1
 
 Hai lệnh này hiện chạy cả các kiểm tra ngoài phạm vi năm nhóm; chưa có chế độ lọc riêng cho bài. Phần `finance` có test phân quyền và cần dữ liệu tạo bởi `create`/`reload`, vì vậy không chạy tùy tiện một nhóm trên cơ sở dữ liệu rỗng. Kiểm tra phiên đăng nhập dùng Windows DPAPI có thể cần chạy bằng tài khoản Windows người dùng; UI smoke cần desktop Windows tương tác.
 
-Bộ regression hiện là chương trình C# với `Check`/`Reject`, không phải bộ xUnit/NUnit/MSTest chạy bằng `dotnet test`. UI smoke thao tác các cửa sổ WPF thật trên dữ liệu riêng. Phần lớn test nghiệp vụ có SQLite nên thuộc kiểm thử tích hợp; không gọi tất cả là unit test.
+Bộ regression và unit test dùng NUnit, chạy bằng `dotnet test`; một số kịch bản regression vẫn kiểm tra bằng `Check`/`Reject` bên trong test. UI smoke thao tác các cửa sổ WPF thật trên dữ liệu riêng. Phần lớn test nghiệp vụ có SQLite nên thuộc kiểm thử tích hợp; không gọi tất cả là unit test.
 
 Mẫu ghi nhận cho mỗi biến thể test:
 

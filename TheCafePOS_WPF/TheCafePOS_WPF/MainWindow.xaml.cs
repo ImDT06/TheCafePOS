@@ -123,7 +123,7 @@ namespace TheCafePOS_WPF
 
         private void AddTile(MenuTile tile)
         {
-            if (tile.IsSoldOut) { Toast.Show(this, $"{tile.Name} đang hết hàng. Chuột phải để báo có hàng lại.", true); return; }
+            if (tile.IsSoldOut) { Toast.Show(this, $"{tile.Name} đang hết hàng. Nhấn giữ hoặc chuột phải để báo có hàng lại.", true); return; }
             // Drinks with several sizes need a choice, so they open the options dialog instead of quick-adding.
             if (tile.Product.IsBeverage && tile.Product.Sizes.Count > 1) { OpenProductOptionModal(tile.Product); return; }
             try { _vm.QuickAdd(tile.Product); }

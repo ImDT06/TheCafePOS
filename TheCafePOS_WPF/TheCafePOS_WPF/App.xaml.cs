@@ -55,6 +55,11 @@ namespace TheCafePOS_WPF
 
         protected override void OnStartup(StartupEventArgs e)
         {
+            // Money and dates always read the Vietnamese way (55.000đ, 10/12/2026), whatever region Windows is set to.
+            var vietnamese = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+            System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = vietnamese;
+            System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.CurrentUICulture = vietnamese;
+            FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(System.Windows.Markup.XmlLanguage.GetLanguage(vietnamese.IetfLanguageTag)));
             base.OnStartup(e);
             // Esc closes any dialog; the main POS window is never closed by keyboard.
             EventManager.RegisterClassHandler(typeof(Window), UIElement.PreviewKeyDownEvent, new System.Windows.Input.KeyEventHandler((s, k) =>

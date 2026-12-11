@@ -21,6 +21,18 @@ jobs:
         shell: pwsh
         run: ./scripts/test-regressions.ps1
 
+      - name: System tests (Lab4, Lab1_POS cases)
+        shell: pwsh
+        run: ./scripts/test-system.ps1
+
+      - name: Upload system test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: system-test-results
+          path: artifacts/system-tests/*
+          if-no-files-found: ignore
+
       - name: UI smoke tests
         shell: pwsh
         run: ./scripts/test-ui.ps1

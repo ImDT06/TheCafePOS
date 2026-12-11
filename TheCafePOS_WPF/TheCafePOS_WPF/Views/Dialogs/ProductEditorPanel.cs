@@ -80,7 +80,8 @@ public sealed class ProductEditorPanel : EditorPanel
     protected override void Save()
     {
         if (string.IsNullOrWhiteSpace(_name.Text)) throw FieldError.Mark(_name, "Nhập tên món.");
-        if (!decimal.TryParse(_price.Text, out var basePrice) || basePrice < 0) throw FieldError.Mark(_price, "Giá phải là số không âm.");
+        // SRS FR-03.01: giá cơ bản là số nguyên dương (0đ và số lẻ không hợp lệ).
+        if (!decimal.TryParse(_price.Text, out var basePrice) || basePrice <= 0 || basePrice != decimal.Truncate(basePrice)) throw FieldError.Mark(_price, "Giá phải là số nguyên lớn hơn 0.");
         if (_category.SelectedValue is null) throw FieldError.Mark(_category, "Chọn danh mục cho món.");
         // Start from the stored product so sizes, toppings or a recipe saved meanwhile are kept.
         var product = Current() is Product stored ? JsonSerializer.Deserialize<Product>(JsonSerializer.Serialize(stored))! : new Product();

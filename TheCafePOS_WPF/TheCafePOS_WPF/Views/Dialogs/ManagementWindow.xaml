@@ -20,7 +20,7 @@
     </ContextMenu>
   </Window.Resources>
   <DockPanel Margin="18">
-    <StackPanel DockPanel.Dock="Top">
+    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,14">
       <TextBlock Text="Quản trị cửa hàng" Style="{StaticResource PageTitle}" />
     </StackPanel>
     <TextBlock DockPanel.Dock="Bottom" x:Name="Status" TextWrapping="Wrap" Margin="0,12,0,0" />

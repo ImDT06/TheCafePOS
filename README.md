@@ -15,7 +15,7 @@ Nếu Visual Studio hoặc bản ứng dụng cũ đang giữ file Debug, đóng
 2. Chọn **Mở ca**, nhập tiền mặt đầu ca.
 3. **Quản trị** cho phép thêm/sửa món, giá cơ bản, danh mục, trạng thái bán; tạo nhân viên và cấu hình tài khoản nhận chuyển khoản.
 4. Chọn món và thanh toán. Tiền mặt phải đủ tổng tiền. VietQR cần cấu hình ngân hàng và chủ quán kiểm tra giao dịch thực tế, sau đó nhập tài khoản chủ quán để duyệt.
-5. **Báo cáo** lọc theo khoảng ngày/ca, xem đơn và chi tiết món, doanh thu theo phương thức, món bán chạy, ca đã đóng và xuất CSV.
+5. **Báo cáo** lọc theo khoảng ngày/ca, xem đơn và chi tiết món, doanh thu theo phương thức, món bán chạy, ca đã đóng và xuất Excel (.xlsx).
 6. **Chốt ca mù** ghi số tiền thực tế và lưu chênh lệch. Chỉ nhân viên sở hữu ca được thanh toán/chốt ca; phải mở ca mới để bán tiếp.
 7. **Đăng xuất / Đổi nhân viên** xóa phiên đã lưu và mở màn hình đăng nhập. Đóng màn hình đăng nhập lúc này sẽ thoát ứng dụng. Giỏ hàng phải được giữ hoặc hoàn tất trước khi đổi nhân viên. Khi đóng cửa sổ bình thường, giỏ chưa thanh toán tự chuyển thành đơn giữ.
 
@@ -34,7 +34,7 @@ Chọn **Giữ đăng nhập trên máy này (30 ngày)** để mở lại ứng
 
 - Tùy chỉnh món dùng bố cục tĩnh: kích cỡ/đường/đá bên trái, topping bên phải có nút chuyển trang. Ghi chú trải hết chiều ngang phía dưới, tự xuống dòng, tối đa 300 ký tự; không có vùng cuộn trong hộp tùy chỉnh. Nút số lượng và xác nhận luôn ở chân hộp thoại.
 
-- Các chức năng mở/chốt ca, báo cáo, quản trị, hoàn tiền/thu chi và tài khoản nằm trong **Tiện ích** ở góc trên bên phải màn hình bán hàng. **Đơn giữ** và **Kho bao bì** vẫn truy cập trực tiếp.
+- Các chức năng mở/chốt ca, báo cáo, quản trị, hoàn tiền/thu chi và tài khoản nằm trong menu **Ca & Quản lý** ở thanh trên màn hình bán hàng (Mở ca, Chốt ca, Hoàn tiền / Thu chi, Báo cáo, Quản trị, Đổi mật khẩu, Khóa máy, Đăng xuất). **Đơn giữ** và **Pha chế (F6)** nằm ngay trên thanh; **Kho bao bì** nằm trong tab **Bao bì** của **Quản trị**.
 - Nút/ô nhập dùng vùng chạm tối thiểu 48; dòng bảng và danh sách cao 52. Có thể vuốt danh sách món, giỏ hàng và các bảng dữ liệu. Danh mục món vuốt ngang.
 - Chạm ô khách đưa, tiền mở/chốt ca, tiền hoàn, thu/chi, giá món/phụ thu size hoặc số lượng kho để mở bàn phím số. Hủy bàn phím giữ nguyên dữ liệu cũ; xác nhận mới cập nhật. Điều chỉnh tồn kho hỗ trợ số âm. Bàn phím vật lý vẫn sử dụng được; nhập chữ/mật khẩu sử dụng bàn phím hệ thống hoặc bàn phím vật lý.
 - Nhật ký tem được thu gọn ở đáy màn hình, chạm **Nhật ký tem / In lại** để mở. Nút lưu phiếu hoàn và nút duyệt luôn nằm ngoài vùng cuộn của biểu mẫu.
@@ -49,7 +49,7 @@ Mở **Hoàn tiền / Thu chi** khi đang đăng nhập bằng nhân viên sở 
 - Kho không tự tăng khi hoàn tiền vì đồ uống có thể đã pha. Nếu có bao bì thực sự thu hồi, dùng điều chỉnh kho và ghi rõ lý do.
 - **Thu/chi:** nhập số tiền nguyên dương, chọn thu vào/chi ra và nhập lý do hoặc chứng từ; chủ quán duyệt trước khi ghi sổ. Phiếu không làm tăng doanh thu bán hàng. Không cho chi/hoàn tiền mặt vượt tiền dự kiến trong ngăn kéo.
 - Tiền chốt ca = tiền đầu ca + bán tiền mặt + thu thêm − chi ra − hoàn tiền mặt trong ca. Hoàn một đơn bán ở ca trước chỉ ảnh hưởng ca thực hiện hoàn; số liệu ca đã đóng giữ nguyên.
-- Báo cáo và CSV có riêng bán hàng, hoàn tiền, thu/chi. Khoản hoàn được lọc theo **ngày/ca hoàn**, không theo ngày bán gốc; doanh thu thuần của một khoảng có thể âm. Món bán chạy vẫn thống kê số lượng và doanh thu trước hoàn vì hoàn theo số tiền, chưa phân bổ theo dòng món.
+- Báo cáo và file Excel có riêng bán hàng, hoàn tiền, thu/chi. Khoản hoàn được lọc theo **ngày/ca hoàn**, không theo ngày bán gốc; doanh thu thuần của một khoảng có thể âm. Món bán chạy vẫn thống kê số lượng và doanh thu trước hoàn vì hoàn theo số tiền, chưa phân bổ theo dòng món.
 
 ### Đổi mật khẩu và khóa nhân viên
 
@@ -68,13 +68,13 @@ Mở **Hoàn tiền / Thu chi** khi đang đăng nhập bằng nhân viên sở 
 - **Sửa** thay đổi cả dòng món; **Tách 1** mở một sản phẩm để sửa riêng và chỉ giảm dòng gốc sau khi lưu. Đóng hộp thoại không thay đổi giỏ. Có ghi chú pha chế, số lượng mỗi dòng từ 1–999.
 - Giỏ chưa thanh toán là đơn nháp: nhân viên được sửa/xóa; xóa toàn giỏ cần xác nhận. Chưa có luồng gửi đơn pha chế trước thanh toán. Phê duyệt của chủ quán vẫn áp dụng cho xác nhận chuyển khoản.
 - Đơn giữ bảo toàn giá và tùy chọn lúc thêm. Sửa món áp dụng thực đơn hiện tại và có thông báo. Món, size hoặc topping ngừng bán sẽ chặn thanh toán và yêu cầu sửa/xóa dòng.
-- Bao bì ly lấy theo size đã chọn; mỗi đồ uống trừ thêm một nắp và ống hút. Tem đánh số liên tục trên toàn bộ số ly trong đơn. Chưa có cấu hình mang đi/tại chỗ, chọn không lấy ống hút hay số túi theo đơn.
+- Bao bì ly lấy theo size đã chọn; mỗi đồ uống trừ thêm nắp và ống hút. Chỉ đơn **Mang đi** mới trừ bao bì; đơn **Tại chỗ** không trừ. Tem đánh số liên tục trên toàn bộ số ly trong đơn. Chưa có tùy chọn không lấy ống hút hay số túi theo đơn.
 
 Kiểm tra thủ công: chọn 2 ly cùng loại có 2 phần topping mỗi ly → đối chiếu tiền → tách 1 ly, đổi đường/topping → giữ đơn và gọi lại → thanh toán → kiểm tra tồn ly/nắp/ống hút và tem 1/2, 2/2. Kiểm tra hủy hộp thoại sửa không làm đổi giỏ. Đóng/mở lại để kiểm tra cấu hình được lưu.
 
 ### Nhập kho, kiểm kê và điều chỉnh bao bì
 
-Mở **Kho Bao Bì**, chọn một dòng bao bì. Chủ quán có thể chọn:
+Mở **Quản trị → Bao bì**, chọn một dòng bao bì. Chủ quán có thể chọn:
 
 - **Nhập kho:** nhập số lượng bổ sung, phải lớn hơn 0.
 - **Kiểm kê:** nhập tổng số lượng đếm thực tế, có thể bằng 0. Hệ thống tính chênh lệch với tồn hiện tại.
@@ -82,7 +82,7 @@ Mở **Kho Bao Bì**, chọn một dòng bao bì. Chủ quán có thể chọn:
 
 Nhập lý do, nhà cung cấp hoặc số phiếu rồi bấm **Lưu thay đổi kho**. Tồn sau thay đổi hiển thị trước khi lưu; hệ thống chặn tồn âm và số vượt giới hạn. Tồn kho và lịch sử lưu cùng giao dịch SQLite. Nhân viên chỉ được xem. Dòng màu vàng là bao bì chạm ngưỡng cảnh báo.
 
-Tab **Danh mục bao bì** (chủ quán) cho thêm/sửa tên, đơn vị, ngưỡng cảnh báo. Bao bì mới có tồn 0, nhập số lượng qua Nhập kho. Chỉ xóa được bao bì tự thêm, tồn bằng 0 và không gán cho size nào; ly M/L/XL, nắp và ống hút mặc định không xóa được.
+Tab **Danh mục bao bì** trong màn hình Bao bì (chủ quán) cho thêm/sửa tên, đơn vị, ngưỡng cảnh báo. Bao bì mới có tồn 0, nhập số lượng qua Nhập kho. Chỉ xóa được bao bì tự thêm, tồn bằng 0 và không gán cho size nào; ly M/L/XL, nắp và ống hút mặc định không xóa được.
 
 Lịch sử lưu thời gian, người thực hiện, lý do, số lượng trước/sau và cả bao bì trừ khi bán hàng. Có thể lọc theo bao bì đang chọn. Dữ liệu cũ tiếp tục sử dụng được, lịch sử chỉ bắt đầu từ các thay đổi sau nâng cấp. Đây là thao tác từng loại bao bì, chưa có phiếu nhập nhiều dòng, giá nhập hoặc công nợ nhà cung cấp.
 
@@ -97,7 +97,7 @@ Lịch sử lưu thời gian, người thực hiện, lý do, số lượng trư
 | Đổi mật khẩu của mình | Có | Có |
 | Reset mật khẩu / khóa tài khoản nhân viên | Không | Có |
 
-Mật khẩu được băm PBKDF2-SHA256 với salt riêng. Năm lần đăng nhập sai liên tiếp sẽ khóa tên đăng nhập một phút trong phiên ứng dụng. Nhật ký phê duyệt lưu người thao tác, người duyệt, hành động và thời gian. Kiểm soát này áp dụng trong ứng dụng; người có quyền sửa trực tiếp file dữ liệu Windows vẫn có thể thay đổi dữ liệu.
+Mật khẩu được băm PBKDF2-SHA256 với salt riêng. Năm lần đăng nhập sai liên tiếp khóa tên đăng nhập 1 phút; mỗi lần khóa sau đó gấp đôi thời gian, tối đa 30 phút, và trạng thái khóa được lưu lại khi mở lại ứng dụng. Nhật ký phê duyệt lưu người thao tác, người duyệt, hành động và thời gian. Kiểm soát này áp dụng trong ứng dụng; người có quyền sửa trực tiếp file dữ liệu Windows vẫn có thể thay đổi dữ liệu.
 
 ## Dữ liệu
 
@@ -130,15 +130,15 @@ Phạm vi cho môn Kiểm chứng phần mềm tập trung vào **bán hàng/tí
 powershell -File scripts/test-regressions.ps1
 ```
 
-Bộ kiểm thử hồi quy dùng NUnit (`dotnet test`, cũng chạy được từ Test Explorer của Visual Studio), giống dự án unit test `TheCafePOS.UnitTests`. Mỗi test chạy các service thật trên một cơ sở dữ liệu tạm riêng, không đụng dữ liệu của quán. Kiểm tra: phân quyền, băm mật khẩu, khóa đăng nhập, dữ liệu thực đơn, tiền mặt thiếu/âm, duyệt QR, thanh toán trùng, hoàn tác khi thiếu kho, đóng/mở ca, tổng hợp báo cáo và CSV. Kiểm tra dữ liệu tồn tại qua khởi động lại bằng cách dựng lại toàn bộ service trên cùng cơ sở dữ liệu. GitHub Actions chạy bộ test này và kiểm thử giao diện cho mọi pull request.
+Bộ kiểm thử hồi quy dùng NUnit (`dotnet test`, cũng chạy được từ Test Explorer của Visual Studio), giống dự án unit test `TheCafePOS.UnitTests`. Mỗi test chạy các service thật trên một cơ sở dữ liệu tạm riêng, không đụng dữ liệu của quán. Kiểm tra: phân quyền, băm mật khẩu, khóa đăng nhập, dữ liệu thực đơn, tiền mặt thiếu/âm, duyệt QR, thanh toán trùng, hoàn tác khi thiếu kho, đóng/mở ca, tổng hợp báo cáo và xuất Excel. Kiểm tra dữ liệu tồn tại qua khởi động lại bằng cách dựng lại toàn bộ service trên cùng cơ sở dữ liệu. GitHub Actions chạy bộ test này và kiểm thử giao diện cho mọi pull request.
 
-Kiểm tra giao diện thủ công: tạo chủ quán → thêm nhân viên/món → mở ca → bán tiền mặt → giữ/gọi đơn → cấu hình QR và chủ quán duyệt → chốt ca → lọc báo cáo/xuất CSV → đóng/mở lại ứng dụng và kiểm tra dữ liệu.
+Kiểm tra giao diện thủ công: tạo chủ quán → thêm nhân viên/món → mở ca → bán tiền mặt → giữ/gọi đơn → cấu hình QR và chủ quán duyệt → chốt ca → lọc báo cáo/xuất Excel → đóng/mở lại ứng dụng và kiểm tra dữ liệu.
 
 Trên máy phát triển có bật Smart App Control, Windows có thể chặn file test vừa build (lỗi `0x800711C7`, xem [docs/app-control-diagnosis.md](docs/app-control-diagnosis.md)); khi đó dựa vào kết quả GitHub Actions của pull request.
 
 ## Giới hạn hiện tại
 
-- QR tạo ảnh từ dịch vụ VietQR qua mạng; xác nhận tiền là thao tác thủ công có chủ quán duyệt, chưa có webhook/đối soát tự động.
+- QR tạo ảnh từ dịch vụ VietQR qua mạng. Ứng dụng tự kiểm tra giao dịch qua SePay mỗi vài giây nếu đã cấu hình; nếu chưa có hoặc chưa thấy tiền, nhân viên xác nhận sau khi xem biên lai ngân hàng, hoặc chủ quán duyệt. Chưa có đối soát cuối ngày với ngân hàng.
 - Dịch vụ tem tạo dữ liệu và nhật ký, chưa gửi lệnh tới máy in vật lý.
 - Supabase chỉ dùng để giữ bản sao lưu ngoài máy, không đồng bộ dữ liệu: không hỗ trợ nhiều máy cùng bán hay nhiều chi nhánh. Khi khôi phục, các đơn sau lần sao lưu gần nhất sẽ mất.
 - Cách lưu snapshot phù hợp quy mô một máy; cần tách bảng và truy vấn có chỉ mục khi lượng dữ liệu lớn. Ứng dụng giới hạn một tiến trình trong phiên Windows, không dùng chung file dữ liệu giữa các phiên/máy.
@@ -156,12 +156,12 @@ Trên máy phát triển có bật Smart App Control, Windows có thể chặn f
 
 ### Tổng quan báo cáo
 
-Trong **Tiện ích → Báo cáo → Tổng quan**, dùng Hôm nay, 7 ngày qua (gồm hôm nay), Tháng này hoặc chọn khoảng ngày và ca rồi bấm Xem báo cáo. Bộ lọc nhanh trở về Tất cả ca. Dòng Đang xem ghi rõ bộ lọc đã áp dụng.
+Trong **Ca & Quản lý → Báo cáo → Tổng quan**, dùng Hôm nay, 7 ngày qua (gồm hôm nay), Tháng này hoặc chọn khoảng ngày và ca rồi bấm Xem báo cáo. Bộ lọc nhanh trở về Tất cả ca. Dòng Đang xem ghi rõ bộ lọc đã áp dụng.
 
 - Thẻ số liệu: doanh thu bán hàng, doanh thu thuần sau hoàn, số đơn hoàn tất và giá trị đơn trung bình trước hoàn.
 - Biểu đồ bán hàng/hoàn tiền theo ngày dùng cùng thang đo; hiển thị tối đa 31 ngày có giao dịch gần nhất trong khoảng lọc, bao gồm ngày chỉ hoàn tiền. Ngày không có bán/hoàn không có cột. Doanh thu thuần có thể âm.
 - Top 5 món xếp theo doanh thu trước hoàn. Thu/chi ngoài bán hàng hiển thị riêng và không cộng vào doanh thu. Chưa có giá vốn nên chưa tính lợi nhuận.
-- Xuất CSV theo ngày gồm toàn bộ ngày có bán/hoàn trong bộ lọc; Xuất CSV ở thanh trên vẫn xuất sổ giao dịch chi tiết.
+- File Excel xuất từ nút **Xuất Excel** gồm các sheet: Tổng quan, Theo ngày (toàn bộ ngày có bán/hoàn trong bộ lọc), Đơn hàng, Chi tiết món, Món bán, Hoàn tiền và Thu chi.
 - Kiểm tra: 7 kiểm tra tổng hợp mới và 124 kiểm tra hồi quy nghiệp vụ/khởi động lại/tài chính đạt; dựng giao diện WPF có dữ liệu ở vùng 1180×750 và 900×590. Build Release thành công; môi trường có cảnh báo NU1900 do không truy cập được nguồn kiểm tra bảo mật NuGet.
 
 ### Menu The Coffee House và ảnh sản phẩm
@@ -172,7 +172,7 @@ Trong **Tiện ích → Báo cáo → Tổng quan**, dùng Hôm nay, 7 ngày qua
 
 ### Đồng bộ giao diện tiện ích
 
-Các màn hình quản trị, tài chính, kho bao bì, đơn tạm giữ, đăng nhập và hộp thoại nghiệp vụ dùng chung theme Workspace với màn hình chính. Menu tiện ích chia nhóm ca làm việc và vận hành cửa hàng; quản trị có tìm món; biểu mẫu dài cuộn độc lập với nút xác nhận cố định. Kho bao bì tách tồn kho và lịch sử thành hai tab. Các hộp thoại tạo bằng C# dùng DialogLayout để thống nhất bố cục.
+Các màn hình quản trị, tài chính, kho bao bì, đơn tạm giữ, đăng nhập và hộp thoại nghiệp vụ dùng chung theme Workspace với màn hình chính. Menu **Ca & Quản lý** chia nhóm ca làm việc và vận hành cửa hàng; quản trị có tìm món; biểu mẫu dài cuộn độc lập với nút xác nhận cố định. Kho bao bì tách tồn kho và lịch sử thành hai tab. Các hộp thoại tạo bằng C# dùng DialogLayout để thống nhất bố cục.
 
 Kiểm tra: build thành công; 131 kiểm tra hồi quy nghiệp vụ đạt. Đã dựng 16 ảnh bố cục XAML tĩnh, gồm các kích thước thu nhỏ. Chưa kiểm tra tương tác đầy đủ trên bộ preview mới vì Windows Application Control chặn DLL preview; ảnh tĩnh không thay thế kiểm tra thao tác trực tiếp. Cảnh báo NU1900 do không truy cập được nguồn kiểm tra bảo mật NuGet.
 

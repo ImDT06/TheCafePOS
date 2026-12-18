@@ -25,6 +25,9 @@ public class CashTryParseTests
         Assert.That(CashAmount.TryParse(text, out _), Is.False);
 
     [TestCase(TestName = "UTCID12")]
-    public void Null_text_throws() =>
-        Assert.Throws<NullReferenceException>(() => CashAmount.TryParse(null!, out _));
+    public void Null_text_is_rejected()
+    {
+        Assert.That(CashAmount.TryParse(null, out var value), Is.False);
+        Assert.That(value, Is.EqualTo(0));
+    }
 }

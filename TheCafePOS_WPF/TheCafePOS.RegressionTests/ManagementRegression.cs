@@ -136,7 +136,7 @@ internal static class ManagementRegression
         auth.Approve("mgmt-owner", "OwnerPass!2026", DataStoreService.RefundAction("cancel-refund", toCancel.Id, toCancel.TotalAmount, DataStoreService.CancelReason("Khách đổi ý"), ""));
         store.CancelOrder("cancel-refund", toCancel.Id, "Khách đổi ý", "");
         Check(toCancel.IsCancelled && toCancel.RefundedAmount == toCancel.TotalAmount, "Cancelling refunds in full");
-        var report = ReportService.Build(store.CompletedOrders, DateTime.Today, DateTime.Today, store.CurrentShift.Id, store.Refunds, store.CashEntries);
+        var report = ReportService.Calculate(store.CompletedOrders, DateTime.Today, DateTime.Today, store.CurrentShift.Id, store.Refunds, store.CashEntries);
         Check(report.Orders.Contains(toCancel) && report.Refunds.Count(r => r.OrderId == toCancel.Id) == 1 && report.Refunds.Single(r => r.OrderId == toCancel.Id).Amount == toCancel.TotalAmount, "Cancelled order stays in sales once and is netted by exactly one full refund");
         string xlsx = Path.Combine(Path.GetTempPath(), $"mgmt-{Guid.NewGuid():N}.xlsx");
         XlsxWriter.Write(xlsx, new (string, IReadOnlyList<string>, IEnumerable<object?[]>)[] { ("Test", new[] { "A", "B" }, new[] { new object?[] { "x & y", 12000m } }) });

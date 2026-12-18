@@ -32,7 +32,7 @@ public partial class ReportWindow : Window
         _auth.RequireManager();
         if (From.SelectedDate is not DateTime from || To.SelectedDate is not DateTime to) throw new InvalidOperationException("Chọn ngày bắt đầu và kết thúc.");
         var shiftId = ShiftFilter.SelectedValue as string;
-        var report = ReportService.Build(_orders.CompletedOrders, from, to, string.IsNullOrEmpty(shiftId) ? null : shiftId, _finance.Refunds, _finance.CashEntries);
+        var report = ReportService.Build(_auth, _orders.CompletedOrders, from, to, string.IsNullOrEmpty(shiftId) ? null : shiftId, _finance.Refunds, _finance.CashEntries);
         Orders.ItemsSource = report.Orders; Items.ItemsSource = null; TopProducts.ItemsSource = report.Products;
         Shifts.ItemsSource = _shifts.Shifts.Where(s => s.EndTime?.Date >= from.Date && s.EndTime?.Date <= to.Date && (string.IsNullOrEmpty(shiftId) || s.Id == shiftId)).ToList();
         Refunds.ItemsSource = report.Refunds; CashEntries.ItemsSource = report.CashEntries;

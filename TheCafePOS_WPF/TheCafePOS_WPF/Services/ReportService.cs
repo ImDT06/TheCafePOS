@@ -1,5 +1,6 @@
 using System.Globalization;
 using TheCafePOS_WPF.Models;
+using TheCafePOS_WPF.Services.Interfaces;
 namespace TheCafePOS_WPF.Services;
 public record ProductSales(string ProductName, int Quantity, decimal Revenue);
 public record DailySales(DateTime Date, int OrderCount, decimal Revenue, decimal Refunded)
@@ -30,7 +31,17 @@ public record SalesReport(List<Order> Orders, List<ProductSales> Products, decim
 }
 public static class ReportService
 {
-    public static SalesReport Build(IEnumerable<Order> source, DateTime from, DateTime to, string? shiftId = null, IEnumerable<RefundEntry>? refunds = null, IEnumerable<CashEntry>? cashEntries = null)
+    /// <summary>Sales report for the signed-in user. Only the owner (Chủ quán) may see revenue (NFR-06, BUG-06),
+    /// so the role is checked here in the service layer as well as in the report window.</summary>
+    public static SalesReport Build(IAuthService auth, IEnumerable<Order> source, DateTime from, DateTime to, string? shiftId = null, IEnumerable<RefundEntry>? refunds = null, IEnumerable<CashEntry>? cashEntries = null)
+    {
+        ArgumentNullException.ThrowIfNull(auth);
+        auth.RequireManager();
+        return Calculate(source, from, to, shiftId, refunds, cashEntries);
+    }
+
+    /// <summary>The report figures without a role check; internal so only Build and the regression tests reach it.</summary>
+    internal static SalesReport Calculate(IEnumerable<Order> source, DateTime from, DateTime to, string? shiftId = null, IEnumerable<RefundEntry>? refunds = null, IEnumerable<CashEntry>? cashEntries = null)
     {
         if (from.Date > to.Date) throw new InvalidOperationException("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.");
         var orders = source.Where(o => o.PaymentStatus == "Completed" && o.CreatedAt.Date >= from.Date && o.CreatedAt.Date <= to.Date && (shiftId is null || o.ShiftId == shiftId)).OrderByDescending(o => o.CreatedAt).ToList();

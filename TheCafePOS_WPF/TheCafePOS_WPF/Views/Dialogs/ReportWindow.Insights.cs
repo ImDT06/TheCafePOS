@@ -20,7 +20,7 @@ public partial class ReportWindow
 
         // Same-length period immediately before, e.g. today vs yesterday, this week vs last week.
         int days = (to.Date - from.Date).Days + 1;
-        var previous = ReportService.Build(_orders.CompletedOrders, from.AddDays(-days), to.AddDays(-days), null, _finance.Refunds, _finance.CashEntries);
+        var previous = ReportService.Build(_auth, _orders.CompletedOrders, from.AddDays(-days), to.AddDays(-days), null, _finance.Refunds, _finance.CashEntries);
         var compare = new UniformGrid { Columns = 4, Margin = new Thickness(-6, 0, -6, 16) };
         compare.Children.Add(Metric("Doanh thu thuần", $"{report.NetRevenue:N0}đ", Change(report.NetRevenue, previous.NetRevenue)));
         compare.Children.Add(Metric("Số đơn", $"{orders.Count}", Change(orders.Count, previous.Orders.Count)));

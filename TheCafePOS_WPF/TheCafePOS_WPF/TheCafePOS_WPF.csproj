@@ -6,12 +6,15 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <!-- The .exe and shortcut icon; App.xaml.cs gives the same icon to every window. -->
+    <ApplicationIcon>Assets\App\app.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
     <EmbeddedResource Include="Assets\Menu\thecoffeehouse.json" />
     <EmbeddedResource Include="Assets\Menu\image-renames.json" />
     <Resource Include="Assets\Login\login-coffee.png" />
+    <Resource Include="Assets\App\app.ico" />
     <None Include="..\..\Images\**\*.png" Link="Images\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Update="Assets\Products\*.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <PackageReference Include="MaterialDesignThemes" Version="5.4.0" />

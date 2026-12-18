@@ -14,6 +14,9 @@ namespace TheCafePOS_WPF
     public partial class App : Application
     {
         private Mutex? _instanceMutex;
+        // All sizes of the .ico, so Windows picks a sharp one for the title bar and the taskbar.
+        private static readonly Lazy<System.Windows.Media.ImageSource> AppIcon = new(() =>
+            System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/Assets/App/app.ico")));
 
         /// <summary>Composition root: mọi service và window chính được đăng ký tại đây.</summary>
         public static IServiceProvider Services { get; private set; } = null!;
@@ -75,6 +78,8 @@ namespace TheCafePOS_WPF
                 window.MaxWidth = area.Width; window.MaxHeight = area.Height;
                 window.UseLayoutRounding = true;
                 if (window.ReadLocalValue(Window.FontSizeProperty) == DependencyProperty.UnsetValue) window.FontSize = 14;
+                // ApplicationIcon only marks the .exe; the title bar and taskbar take each window's own Icon.
+                window.Icon ??= AppIcon.Value;
             }));
             try
             {

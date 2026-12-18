@@ -48,6 +48,8 @@ public class UpdateStockTests
     [TestCase("pack-1", "Nhập kho", 10, "", NoReason, TestName = "UTCID13")]
     [TestCase("pack-1", "Nhập kho", 10, "   ", NoReason, TestName = "UTCID14")]
     [TestCase("khong-co", "Nhập kho", 10, "Phiếu NCC01", NoItem, TestName = "UTCID15")]
+    // White-box sheet: covers condition C7b = false (waste with 0), the one condition the other cases leave out.
+    [TestCase("pack-1", "Hao hụt", 0, "Kiểm hàng", Rule, TestName = "UTCID17")]
     public void Invalid_change_is_refused_and_stock_kept(string packagingId, string operation, int quantity, string reason, string message) =>
         AssertRefused(() => Store.UpdateStock(packagingId, operation, quantity, reason), message);
 

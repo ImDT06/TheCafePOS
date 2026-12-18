@@ -104,6 +104,77 @@ public class ValidateCheckoutCartTests
         AssertRefused(Cart(2), "Mang đi", $"Ca đang thuộc về {TestHost.Owner}. Hãy đăng nhập đúng nhân viên.");
     }
 
+    // UTCID16–21: the menu changed after the item went into the cart (owner edited the drink's sugar/ice choices, took a
+    // topping off sale or stopped selling it on its own), or a held order still points at a cup that no longer exists.
+    private const string OptionsChanged = "Tùy chọn đường/đá đã thay đổi. Vui lòng sửa món trước khi thanh toán.";
+    private const string ToppingGone = "Topping đã ngừng bán hoặc không còn áp dụng. Vui lòng sửa món.";
+
+    private Product AddShot()
+    {
+        var shot = new Product { Id = "shot", CategoryId = _coffee.CategoryId, Name = "Shot Espresso", BasePrice = 10000, IsTopping = true, SoldSeparately = false };
+        Store.Products.Add(shot);
+        _coffee.AllowedToppingIds.Add(shot.Id);
+        _coffee.SugarChoices = new() { "Ít ngọt", "Bình thường" };
+        _coffee.IceChoices = new() { "Ít đá", "Bình thường" };
+        return shot;
+    }
+
+    private OrderItem[] CartWithOptions(string sugar = "Ít ngọt", string ice = "Ít đá")
+    {
+        var cart = Cart(1);
+        cart[0].SugarChoice = sugar;
+        cart[0].IceChoice = ice;
+        cart[0].SelectedToppings.Add(new SelectedTopping { ProductId = "shot", Name = "Shot Espresso", UnitPrice = 10000 });
+        return cart;
+    }
+
+    [TestCase(TestName = "UTCID16")]
+    public void Cart_with_offered_options_and_topping_passes()
+    {
+        OpenShift();
+        AddShot();
+        Assert.DoesNotThrow(() => Store.ValidateCheckoutCart(CartWithOptions(), "Mang đi"));
+        Assert.That(Stock, Is.EqualTo(new[] { 10, 10, 10 }));
+    }
+
+    [TestCase("Ngọt nhiều", "Ít đá", TestName = "UTCID17")]
+    [TestCase("Ít ngọt", "Nhiều đá", TestName = "UTCID18")]
+    public void Sugar_or_ice_no_longer_offered_is_refused(string sugar, string ice)
+    {
+        OpenShift();
+        AddShot();
+        AssertRefused(CartWithOptions(sugar, ice), "Mang đi", OptionsChanged);
+    }
+
+    [TestCase(TestName = "UTCID19")]
+    public void Topping_taken_off_sale_is_refused()
+    {
+        OpenShift();
+        AddShot().IsActive = false;
+        AssertRefused(CartWithOptions(), "Mang đi", ToppingGone);
+    }
+
+    [TestCase(TestName = "UTCID20")]
+    public void Topping_no_longer_sold_on_its_own_is_refused()
+    {
+        OpenShift();
+        var shot = AddShot();
+        shot.SoldSeparately = true;
+        var cart = new[] { new OrderItem { ProductId = shot.Id, ProductName = shot.Name, Quantity = 1, BasePrice = shot.BasePrice, IsBeverage = false } };
+        Assert.DoesNotThrow(() => Store.ValidateCheckoutCart(cart, "Tại chỗ"));
+        shot.SoldSeparately = false; // owner turns off "Bán riêng" while the line is still in the cart
+        AssertRefused(cart, "Tại chỗ", Changed);
+    }
+
+    [TestCase(TestName = "UTCID21")]
+    public void Cup_missing_from_packaging_is_refused()
+    {
+        OpenShift();
+        var cart = Cart(1);
+        cart[0].PackagingId = "pack-da-xoa";
+        AssertRefused(cart, "Mang đi", "Chưa cấu hình bao bì: pack-da-xoa");
+    }
+
     private void AssertRefused(IEnumerable<OrderItem> cart, string serviceType, string message)
     {
         var ex = Assert.Throws<InvalidOperationException>(() => Store.ValidateCheckoutCart(cart, serviceType));

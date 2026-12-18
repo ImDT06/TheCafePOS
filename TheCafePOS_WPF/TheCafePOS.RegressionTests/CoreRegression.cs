@@ -103,12 +103,12 @@ internal static class CoreRegression
         store.CloseShift(45000);
         TestHost.Holds.HoldOrder(cart, 25000, "restart test");
         TestHost.Bank.SaveSettings(new BankSettings { BankId = "MB", AccountNo = "1234567890", AccountName = "TEST ACCOUNT" });
-        var report = ReportService.Build(store.CompletedOrders, DateTime.Today, DateTime.Today);
+        var report = ReportService.Calculate(store.CompletedOrders, DateTime.Today, DateTime.Today);
         Check(report.Orders.Count == 3 && report.Revenue == 100000 && report.Cash == 75000 && report.Transfer == 25000, "Report payment totals reconcile");
         Check(report.Products.Single().Quantity == 4, "Product report sums quantities");
-        Check(ReportService.Build(store.CompletedOrders, DateTime.Today, DateTime.Today, secondShiftId).Revenue == 25000, "Report shift filter");
-        Check(ReportService.Build(store.CompletedOrders, DateTime.Today.AddDays(-1), DateTime.Today.AddDays(-1)).Revenue == 0, "Report date filter");
-        Reject(() => ReportService.Build(store.CompletedOrders, DateTime.Today, DateTime.Today.AddDays(-1)), "Reject reversed date range");
+        Check(ReportService.Calculate(store.CompletedOrders, DateTime.Today, DateTime.Today, secondShiftId).Revenue == 25000, "Report shift filter");
+        Check(ReportService.Calculate(store.CompletedOrders, DateTime.Today.AddDays(-1), DateTime.Today.AddDays(-1)).Revenue == 0, "Report date filter");
+        Reject(() => ReportService.Calculate(store.CompletedOrders, DateTime.Today, DateTime.Today.AddDays(-1)), "Reject reversed date range");
         Check(ReportService.ToWorkbook(report, "", null, null).Single(s => s.Name == "Đơn hàng").Rows.Any(r => r.Contains("cash-order")), "Excel includes persisted order reference");
         var saved = TestHost.Database.Read<StoreState>("store")!;
         Check(saved.Orders.Count == 3 && saved.Shifts.Count == 2 && saved.CurrentShift.Status == "Closed", "SQLite snapshot contains all completed transactions");

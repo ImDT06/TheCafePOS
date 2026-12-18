@@ -21,6 +21,18 @@ jobs:
         shell: pwsh
         run: ./scripts/test-regressions.ps1
 
+      - name: Unit tests (Lab3) with coverage
+        shell: pwsh
+        run: ./scripts/test-unit.ps1
+
+      - name: Upload unit test results and coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-results
+          path: artifacts/unit-tests/*
+          if-no-files-found: ignore
+
       - name: System tests (Lab4, Lab1_POS cases)
         shell: pwsh
         run: ./scripts/test-system.ps1

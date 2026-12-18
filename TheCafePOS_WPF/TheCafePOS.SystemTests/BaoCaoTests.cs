@@ -20,7 +20,7 @@ public class BaoCaoTests : SystemTestBase
     }
 
     private SalesReport Report(DateTime from, DateTime to) =>
-        ReportService.Build(Store.CompletedOrders, from, to, refunds: Store.Refunds, cashEntries: Store.CashEntries);
+        ReportService.Build(Auth, Store.CompletedOrders, from, to, refunds: Store.Refunds, cashEntries: Store.CashEntries);
 
     [Test]
     public void BC_01_XemBaoCaoHomNay()

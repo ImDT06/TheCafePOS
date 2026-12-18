@@ -265,7 +265,7 @@ public sealed class PosFeatureTests
         Assert.That(order.ChangeReturned, Is.EqualTo(10000));
         Assert.That(Store.ExpectedCash, Is.EqualTo(drawer + 70000));
 
-        var report = ReportService.Build(Store.CompletedOrders, Today, Today);
+        var report = ReportService.Calculate(Store.CompletedOrders, Today, Today);
         Assert.That(report.Cash, Is.EqualTo(70000));
         Assert.That(report.Transfer, Is.EqualTo(30000));
     }
@@ -317,7 +317,7 @@ public sealed class PosFeatureTests
         Approve(DataStoreService.RefundAction("mr", order.Id, 50000, "Món lỗi", "FT1"));
         Store.RefundOrder("mr", order.Id, 50000, "Món lỗi", "FT1");
 
-        var report = ReportService.Build(Store.CompletedOrders, Today, Today, refunds: Store.Refunds);
+        var report = ReportService.Calculate(Store.CompletedOrders, Today, Today, refunds: Store.Refunds);
         Assert.That(report.CashRefunded, Is.EqualTo(20000));
         Assert.That(report.TransferRefunded, Is.EqualTo(30000));
     }

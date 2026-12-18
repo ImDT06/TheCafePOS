@@ -127,10 +127,12 @@ Mật khẩu được băm PBKDF2-SHA256 với salt riêng. Năm lần đăng nh
 Phạm vi cho môn Kiểm chứng phần mềm tập trung vào **bán hàng/tính tiền, thanh toán, kho bao bì, đăng nhập/phân quyền và quản lý thực đơn**. Xem [kế hoạch và ma trận test cốt lõi](docs/core-testing-plan.md) để đối chiếu yêu cầu, dữ liệu biên, test hiện có và phần cần bổ sung.
 
 ```powershell
-powershell -File scripts/test-regressions.ps1
+powershell -File scripts/test-regressions.ps1   # hồi quy
+powershell -File scripts/test-unit.ps1          # unit test Lab3, có đo statement/branch coverage
+powershell -File scripts/test-system.ps1        # kiểm thử hệ thống Lab4
 ```
 
-Bộ kiểm thử hồi quy dùng NUnit (`dotnet test`, cũng chạy được từ Test Explorer của Visual Studio), giống dự án unit test `TheCafePOS.UnitTests`. Mỗi test chạy các service thật trên một cơ sở dữ liệu tạm riêng, không đụng dữ liệu của quán. Kiểm tra: phân quyền, băm mật khẩu, khóa đăng nhập, dữ liệu thực đơn, tiền mặt thiếu/âm, duyệt QR, thanh toán trùng, hoàn tác khi thiếu kho, đóng/mở ca, tổng hợp báo cáo và xuất Excel. Kiểm tra dữ liệu tồn tại qua khởi động lại bằng cách dựng lại toàn bộ service trên cùng cơ sở dữ liệu. GitHub Actions chạy bộ test này và kiểm thử giao diện cho mọi pull request.
+Bộ kiểm thử hồi quy dùng NUnit (`dotnet test`, cũng chạy được từ Test Explorer của Visual Studio), giống dự án unit test `TheCafePOS.UnitTests`. Mỗi test chạy các service thật trên một cơ sở dữ liệu tạm riêng, không đụng dữ liệu của quán. Kiểm tra: phân quyền, băm mật khẩu, khóa đăng nhập, dữ liệu thực đơn, tiền mặt thiếu/âm, duyệt QR, thanh toán trùng, hoàn tác khi thiếu kho, đóng/mở ca, tổng hợp báo cáo và xuất Excel. Kiểm tra dữ liệu tồn tại qua khởi động lại bằng cách dựng lại toàn bộ service trên cùng cơ sở dữ liệu. GitHub Actions chạy bộ hồi quy, unit test (kèm độ bao phủ, kết quả ở artifact `unit-test-results`), kiểm thử hệ thống và kiểm thử giao diện cho mọi pull request và mỗi lần đẩy lên dev, main.
 
 Kiểm tra giao diện thủ công: tạo chủ quán → thêm nhân viên/món → mở ca → bán tiền mặt → giữ/gọi đơn → cấu hình QR và chủ quán duyệt → chốt ca → lọc báo cáo/xuất Excel → đóng/mở lại ứng dụng và kiểm tra dữ liệu.
 

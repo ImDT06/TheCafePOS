@@ -590,10 +590,16 @@ public sealed class PosFeatureTests
     {
         var vm = Vm();
         var start = Store.CurrentShift.StartTime;
-        var (title, detail) = vm.ShiftHeader(start.AddHours(3).AddMinutes(12));
+        // The shift opens at the time the test runs, so "now" may fall after midnight; the start then also shows its date.
+        string From(DateTime now) => now.Date == start.Date ? $"{start:HH:mm}" : $"{start:HH:mm dd/MM}";
+        var later = start.AddHours(3).AddMinutes(12);
+        var (title, detail) = vm.ShiftHeader(later);
         Assert.That(title, Is.EqualTo(MainViewModel.ShiftName(start)));
-        Assert.That(detail, Is.EqualTo($"{start:HH:mm} → nay · 3 giờ 12 phút"));
-        Assert.That(vm.ShiftHeader(start.AddMinutes(5)).Detail, Is.EqualTo($"{start:HH:mm} → nay · 5 phút"));
+        Assert.That(detail, Is.EqualTo($"{From(later)} → nay · 3 giờ 12 phút"));
+        Assert.That(vm.ShiftHeader(start.AddMinutes(5)).Detail, Is.EqualTo($"{From(start.AddMinutes(5))} → nay · 5 phút"));
+        // Always past midnight, whatever time the test runs.
+        var nextDay = start.Date.AddDays(1).AddHours(1);
+        Assert.That(vm.ShiftHeader(nextDay).Detail, Does.StartWith($"{start:HH:mm dd/MM} → nay · "));
 
         Store.CloseShift(Store.ExpectedCash);
         Assert.That(vm.ShiftHeader(DateTime.Now).Title, Is.EqualTo("Chưa mở ca"));

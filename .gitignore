@@ -1,5 +1,8 @@
 ## Ignore Visual Studio & .NET build artifacts
 .vs/
+.dotnet/
+# Temporary project files the WPF build leaves behind
+*_wpftmp.csproj
 [Bb]in/
 [Oo]bj/
 *.user

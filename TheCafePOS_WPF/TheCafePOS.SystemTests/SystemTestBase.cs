@@ -36,6 +36,9 @@ public abstract class SystemTestBase
         try { Directory.Delete(_dataDirectory, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
+    /// <summary>Closes and opens the app on the same data, so a test can check what was saved.</summary>
+    protected void ReopenApp() => TestHost.Start(_dataDirectory);
+
     protected void LoginAdmin() { Auth.Logout(); Auth.Login("admin", "admin123"); }
     protected void LoginStaff() { Auth.Logout(); Auth.Login("staff", "staff123"); }
     /// <summary>Staff signs in and opens the shift (opening cash 0), as the Lab1 payment preconditions require.</summary>

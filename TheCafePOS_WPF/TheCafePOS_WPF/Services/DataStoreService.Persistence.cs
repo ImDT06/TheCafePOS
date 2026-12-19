@@ -1,3 +1,4 @@
+using TheCafePOS_WPF.Core;
 using System.Collections.ObjectModel;
 using System.Text.Json;
 using TheCafePOS_WPF.Models;
@@ -153,7 +154,7 @@ public partial class DataStoreService
     {
         RequireOpenShift();
         if (actualCash < 0) throw new InvalidOperationException("Tiền thực tế không được âm.");
-        Mutate(() => { CurrentShift.ActualCash = actualCash; CurrentShift.ExpectedCash = ExpectedCash; CurrentShift.EndTime = DateTime.Now; CurrentShift.Status = "Closed"; Shifts.Add(CurrentShift); });
+        Mutate(() => { CurrentShift.ActualCash = actualCash; CurrentShift.ExpectedCash = ExpectedCash; CurrentShift.EndTime = CafeClock.Now; CurrentShift.Status = "Closed"; Shifts.Add(CurrentShift); });
     }
     public Order Checkout(IEnumerable<OrderItem> cart, string method, decimal cash, string checkoutId, bool qrApproved = false, string serviceType = "Mang đi", decimal discount = 0, string discountReason = "", string customerPhone = "", bool useReward = false, string channel = StoreSettings.Counter, decimal transferAmount = 0)
     {

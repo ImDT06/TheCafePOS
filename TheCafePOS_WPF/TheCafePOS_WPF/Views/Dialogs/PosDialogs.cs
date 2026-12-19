@@ -345,7 +345,7 @@ public sealed class OrderQueueWindow : Window
 
     private Border Card(Order order, bool isNext)
     {
-        int waited = (int)(DateTime.Now - order.CreatedAt).TotalMinutes;
+        int waited = (int)(CafeClock.Now - order.CreatedAt).TotalMinutes;
         var statusColor = order.FulfillmentStatus switch { "Chờ giao" => PosUi.Accent, "Đang làm" => Brushes.DarkOrange, _ => Brushes.SlateGray };
         var body = new StackPanel();
         var top = new DockPanel();

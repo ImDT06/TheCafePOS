@@ -15,11 +15,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Same as tests.yml: the report tests need the shop's time zone (see the note there).
-      - name: Use the shop's time zone
-        shell: pwsh
-        run: tzutil /s "SE Asia Standard Time"
-
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x

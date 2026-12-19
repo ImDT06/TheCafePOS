@@ -1,3 +1,4 @@
+using TheCafePOS_WPF.Core;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -27,7 +28,7 @@ namespace TheCafePOS_WPF.Services
             CurrentShift = new Shift
             {
                 CashierName = "Thu Ngân CA 1",
-                StartTime = DateTime.Now,
+                StartTime = CafeClock.Now,
                 InitialCash = 0,
                 Status = "Closed"
             };
@@ -36,7 +37,7 @@ namespace TheCafePOS_WPF.Services
             LoadState();
         }
 
-        public static DateTime CafeNow => TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTimeOffset.UtcNow, "SE Asia Standard Time").DateTime;
+        public static DateTime CafeNow => CafeClock.Now;
         public int GetNextDailyOrderNumber()
         {
             return CompletedOrders.Where(o => o.CreatedAt.Date == CafeNow.Date).Select(o => o.DailyOrderNumber).DefaultIfEmpty(0).Max() + 1;

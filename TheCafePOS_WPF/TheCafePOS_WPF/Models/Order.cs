@@ -1,3 +1,4 @@
+using TheCafePOS_WPF.Core;
 using System;
 using System.Collections.Generic;
 
@@ -45,7 +46,7 @@ namespace TheCafePOS_WPF.Models
         public string PaymentStatus { get; set; } = "Completed"; // Pending | Completed | Cancelled
         public decimal CashGiven { get; set; }
         public decimal ChangeReturned { get; set; }
-        public DateTime CreatedAt { get; set; } = DateTime.Now;
+        public DateTime CreatedAt { get; set; } = CafeClock.Now;
         public List<OrderItem> Items { get; set; } = new List<OrderItem>();
 
         public string FormattedTotal => $"{TotalAmount:N0}đ";

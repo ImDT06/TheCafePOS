@@ -1,4 +1,5 @@
-﻿using System;
+﻿using TheCafePOS_WPF.Core;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using TheCafePOS_WPF.Models;
@@ -17,7 +18,7 @@ namespace TheCafePOS_WPF.Services
         public int Total { get; set; }
         public string IndexFormatted => $"Ly {Index}/{Total}";
         public string FormattedPrice { get; set; } = string.Empty;
-        public DateTime PrintTime { get; set; } = DateTime.Now;
+        public DateTime PrintTime { get; set; } = CafeClock.Now;
         public string Reason { get; set; } = "InLầnĐầu";
     }
 
@@ -54,7 +55,7 @@ namespace TheCafePOS_WPF.Services
                         Index = cupIndex,
                         Total = totalCups,
                         FormattedPrice = item.FormattedUnitPrice,
-                        PrintTime = DateTime.Now,
+                        PrintTime = CafeClock.Now,
                         Reason = "InLầnĐầu"
                     });
                 }
@@ -94,7 +95,7 @@ namespace TheCafePOS_WPF.Services
                 Index = originalSticker.Index,
                 Total = originalSticker.Total,
                 FormattedPrice = originalSticker.FormattedPrice,
-                PrintTime = DateTime.Now,
+                PrintTime = CafeClock.Now,
                 Reason = $"IN LẠI: {reason}"
             };
 
@@ -109,7 +110,7 @@ namespace TheCafePOS_WPF.Services
                 StickerIndex = originalSticker.Index,
                 TotalStickers = originalSticker.Total,
                 Reason = $"Reprint ({reason})",
-                PrintedAt = DateTime.Now,
+                PrintedAt = CafeClock.Now,
                 PrintedBy = cashierName
             });
 

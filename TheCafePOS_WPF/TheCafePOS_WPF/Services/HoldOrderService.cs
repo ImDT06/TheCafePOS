@@ -1,3 +1,4 @@
+using TheCafePOS_WPF.Core;
 using System;
 using System.Collections.ObjectModel;
 using TheCafePOS_WPF.Models;
@@ -8,7 +9,7 @@ namespace TheCafePOS_WPF.Services
     public class HeldOrderInfo
     {
         public string Id { get; set; } = Guid.NewGuid().ToString();
-        public DateTime HeldTime { get; set; } = DateTime.Now;
+        public DateTime HeldTime { get; set; } = CafeClock.Now;
         public ObservableCollection<OrderItem> Items { get; set; } = new ObservableCollection<OrderItem>();
         public decimal TotalAmount { get; set; }
         public string Note { get; set; } = string.Empty;
@@ -35,7 +36,7 @@ namespace TheCafePOS_WPF.Services
 
             var heldInfo = new HeldOrderInfo
             {
-                HeldTime = DateTime.Now,
+                HeldTime = CafeClock.Now,
                 TotalAmount = totalAmount,
                 Note = note, ServiceType = serviceType
             };

@@ -1,3 +1,4 @@
+using TheCafePOS_WPF.Core;
 using System.Security.Cryptography;
 using TheCafePOS_WPF.Models;
 
@@ -28,7 +29,7 @@ public class StaffAccount
 }
 public class ApprovalRecord
 {
-    public DateTime At { get; set; } = DateTime.Now;
+    public DateTime At { get; set; } = CafeClock.Now;
     public string Operator { get; set; } = "";
     public string Approver { get; set; } = "";
     public string Action { get; set; } = "";

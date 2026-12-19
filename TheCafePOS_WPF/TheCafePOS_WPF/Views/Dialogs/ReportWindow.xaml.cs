@@ -1,4 +1,5 @@
-﻿using System.Windows;
+﻿using TheCafePOS_WPF.Core;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using Microsoft.Win32;
@@ -23,7 +24,7 @@ public partial class ReportWindow : Window
         _orders = orders;
         _auth = auth;
         _auth.RequireManager(); InitializeComponent();
-        From.SelectedDate = DateTime.Today; To.SelectedDate = DateTime.Today;
+        From.SelectedDate = CafeClock.Today; To.SelectedDate = CafeClock.Today;
         ShiftFilter.ItemsSource = new[] { new { Id = "", Label = "Tất cả ca" } }.Concat(_shifts.Shifts.Append(_shifts.CurrentShift).DistinctBy(s => s.Id).Select(s => new { Id = s.Id, Label = $"{s.StartTime:dd/MM HH:mm} — {s.CashierName}" })).ToList();
         ShiftFilter.SelectedIndex = 0; Refresh_Click(this, new RoutedEventArgs());
     }
@@ -61,7 +62,7 @@ public partial class ReportWindow : Window
     }
     private void QuickRange_Click(object sender, RoutedEventArgs e)
     {
-        var today = DateTime.Today;
+        var today = CafeClock.Today;
         From.SelectedDate = ((sender as Button)?.Tag as string) switch
         {
             "week" => today.AddDays(-6),

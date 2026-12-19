@@ -57,7 +57,7 @@ namespace TheCafePOS_WPF.ViewModels
             CartItems.CollectionChanged += (_, _) =>
             {
                 if (CartItems.Count == 0) CartStartedAt = null;
-                else CartStartedAt ??= DateTime.Now;
+                else CartStartedAt ??= CafeClock.Now;
                 Changed();
             };
             IncreaseQuantityCommand = new RelayCommand(p => { if (p is OrderItem item) IncreaseQuantity(item); });
@@ -181,7 +181,7 @@ namespace TheCafePOS_WPF.ViewModels
             {
                 // The order "exists" only once the first item is added; until then show guidance instead of a time.
                 if (CartStartedAt is not DateTime started) return ""; // the empty cart already says what to do
-                int minutes = (int)(DateTime.Now - started).TotalMinutes;
+                int minutes = (int)(CafeClock.Now - started).TotalMinutes;
                 return $"{started:HH:mm} · {(minutes < 1 ? "vừa xong" : $"{minutes} phút")}";
             }
         }

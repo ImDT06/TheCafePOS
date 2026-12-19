@@ -1,3 +1,4 @@
+using TheCafePOS_WPF.Core;
 using Microsoft.Data.Sqlite;
 using TheCafePOS_WPF.Models;
 using TheCafePOS_WPF.Services;
@@ -602,7 +603,7 @@ public sealed class PosFeatureTests
         Assert.That(vm.ShiftHeader(nextDay).Detail, Does.StartWith($"{start:HH:mm dd/MM} → nay · "));
 
         Store.CloseShift(Store.ExpectedCash);
-        Assert.That(vm.ShiftHeader(DateTime.Now).Title, Is.EqualTo("Chưa mở ca"));
+        Assert.That(vm.ShiftHeader(CafeClock.Now).Title, Is.EqualTo("Chưa mở ca"));
     }
 
     #endregion

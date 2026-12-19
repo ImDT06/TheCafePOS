@@ -1,8 +1,9 @@
+using TheCafePOS_WPF.Core;
 namespace TheCafePOS_WPF.Models;
 public class StockMovement
 {
     public string Id { get; set; } = Guid.NewGuid().ToString();
-    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public DateTime CreatedAt { get; set; } = CafeClock.Now;
     public string PackagingId { get; set; } = "";
     public string PackagingName { get; set; } = "";
     public string Type { get; set; } = "";

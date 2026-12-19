@@ -1,3 +1,4 @@
+using TheCafePOS_WPF.Core;
 using System;
 
 namespace TheCafePOS_WPF.Models
@@ -6,7 +7,7 @@ namespace TheCafePOS_WPF.Models
     {
         public string Id { get; set; } = Guid.NewGuid().ToString();
         public string CashierName { get; set; } = "Thu Ngân 01";
-        public DateTime StartTime { get; set; } = DateTime.Now;
+        public DateTime StartTime { get; set; } = CafeClock.Now;
         public DateTime? EndTime { get; set; }
         public decimal InitialCash { get; set; } = 500000;
         public decimal ExpectedCash { get; set; }

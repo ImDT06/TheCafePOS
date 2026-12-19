@@ -116,6 +116,7 @@ Mật khẩu được băm PBKDF2-SHA256 với salt riêng. Năm lần đăng nh
 - File SQLite: `%LOCALAPPDATA%\TheCafePOS\cafe.db` (theo tài khoản Windows).
 - Có thể đặt biến `THECAFEPOS_DATA_DIR` để dùng thư mục dữ liệu riêng; bộ kiểm thử sử dụng thư mục riêng trong `artifacts`.
 - SQLite lưu các tài liệu JSON trong bảng `documents`: trạng thái cửa hàng, tài khoản/nhật ký duyệt, đơn giữ và cấu hình ngân hàng. Đơn hàng, kho và ca được lưu cùng một giao dịch; nếu ghi thất bại, trạng thái bộ nhớ được khôi phục.
+- Mọi mốc thời gian nghiệp vụ (đơn, ca, hoàn tiền, thu/chi, kho, đơn giữ, tem, ngày báo cáo) đều dùng giờ Việt Nam (`CafeClock`), dù Windows đang đặt múi giờ nào, nên đặt sai múi giờ trên máy quầy cũng không làm báo cáo lệch ngày. Riêng sao lưu theo giờ của máy, vì nó so với thời gian tạo file.
 - Đơn đã thanh toán lưu bản sao các dòng món, không thay đổi theo sửa giá thực đơn về sau. Mã đơn duy nhất tách biệt số thứ tự trong ngày. Thanh toán lặp cùng mã không trừ kho lần nữa.
 - Dữ liệu mẫu chỉ tạo khi chưa có trạng thái cửa hàng. Nếu không đọc được dữ liệu, ứng dụng báo lỗi thay vì ghi đè bằng dữ liệu mẫu.
 - Không lưu cơ sở dữ liệu thật vào Git.

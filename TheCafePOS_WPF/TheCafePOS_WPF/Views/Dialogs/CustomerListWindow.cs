@@ -92,7 +92,7 @@ public sealed class CustomerListWindow : Window
         var list = _customers.Customers.Where(c => q.Length == 0 || c.Name.Contains(q, StringComparison.CurrentCultureIgnoreCase) || digits.Length > 0 && c.Phone.Contains(digits));
         list = _filter.SelectedIndex switch
         {
-            1 => list.Where(c => c.LastVisit is null || c.LastVisit < DateTime.Now.AddDays(-30)),
+            1 => list.Where(c => c.LastVisit is null || c.LastVisit < CafeClock.Now.AddDays(-30)),
             2 => list.Where(_customers.CanUseReward),
             _ => list
         };

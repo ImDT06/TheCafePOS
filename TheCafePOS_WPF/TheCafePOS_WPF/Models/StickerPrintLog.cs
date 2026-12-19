@@ -1,3 +1,4 @@
+using TheCafePOS_WPF.Core;
 using System;
 
 namespace TheCafePOS_WPF.Models
@@ -12,7 +13,7 @@ namespace TheCafePOS_WPF.Models
         public int StickerIndex { get; set; }
         public int TotalStickers { get; set; }
         public string Reason { get; set; } = "InLầnĐầu"; // InLầnĐầu | InLại_RáchLy | InLại_TemMờ | InLại_ĐổNước
-        public DateTime PrintedAt { get; set; } = DateTime.Now;
+        public DateTime PrintedAt { get; set; } = CafeClock.Now;
         public string PrintedBy { get; set; } = "ThuNgân";
     }
 }

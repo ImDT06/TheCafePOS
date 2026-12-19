@@ -1,3 +1,4 @@
+using TheCafePOS_WPF.Core;
 using TheCafePOS_WPF.Services;
 
 /// <summary>Retest of BUG-06 (NFR-06): ReportService.Build checks the role in the service layer, not only in the report window.</summary>
@@ -21,7 +22,7 @@ public class ReportBuildTests
     [Test(Description = "Chủ quán lập được báo cáo"), Property("BUG", "BUG-06")]
     public void BUG06_01_Owner_gets_report()
     {
-        var report = ReportService.Build(Auth, _host.Store.CompletedOrders, DateTime.Today, DateTime.Today);
+        var report = ReportService.Build(Auth, _host.Store.CompletedOrders, CafeClock.Today, CafeClock.Today);
         Assert.That(report.Orders, Is.Empty);
     }
 
@@ -31,7 +32,7 @@ public class ReportBuildTests
         Auth.Logout();
         Auth.Login("staff", "staff123");
         var error = Assert.Throws<InvalidOperationException>(() =>
-            ReportService.Build(Auth, _host.Store.CompletedOrders, DateTime.Today, DateTime.Today));
+            ReportService.Build(Auth, _host.Store.CompletedOrders, CafeClock.Today, CafeClock.Today));
         Assert.That(error!.Message, Is.EqualTo("Chức năng chỉ dành cho chủ quán."));
     }
 }

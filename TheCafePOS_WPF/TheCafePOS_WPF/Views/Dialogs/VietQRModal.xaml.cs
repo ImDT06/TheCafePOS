@@ -1,4 +1,5 @@
-﻿using System;
+﻿using TheCafePOS_WPF.Core;
+using System;
 using System.IO;
 using System.Net.Http;
 using System.Media;
@@ -96,7 +97,7 @@ namespace TheCafePOS_WPF.Views.Dialogs
         private void StartAutoConfirm()
         {
             if (!_sePay.Enabled || _qrError is not null) return;
-            var since = DateTime.Now.AddMinutes(-2);
+            var since = CafeClock.Now.AddMinutes(-2);
             string memo = VietQRService.TransferMemo(_reference);
             SetStatus("Đang chờ khách chuyển khoản · tự xác nhận khi tiền về");
             _poll = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };

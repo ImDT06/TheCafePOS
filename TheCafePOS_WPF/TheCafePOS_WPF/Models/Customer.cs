@@ -1,3 +1,4 @@
+using TheCafePOS_WPF.Core;
 namespace TheCafePOS_WPF.Models;
 
 public class Customer
@@ -8,7 +9,7 @@ public class Customer
     public int Stamps { get; set; }
     public decimal TotalSpent { get; set; }
     public int VisitCount { get; set; }
-    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public DateTime CreatedAt { get; set; } = CafeClock.Now;
     public DateTime? LastVisit { get; set; }
 }
 

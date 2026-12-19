@@ -1,4 +1,5 @@
-﻿using System.Windows;
+﻿using TheCafePOS_WPF.Core;
+using System.Windows;
 using System.Windows.Controls;
 using TheCafePOS_WPF.Models;
 using TheCafePOS_WPF.Services;
@@ -17,7 +18,7 @@ public partial class FinanceWindow : Window
         _finance = finance;
         _orders = orders;
         _dialogs = dialogs;
-        _shifts.RequireOpenShift(); InitializeComponent(); OrderDate.SelectedDate = DateTime.Today; Refresh();
+        _shifts.RequireOpenShift(); InitializeComponent(); OrderDate.SelectedDate = CafeClock.Today; Refresh();
     }
     private void Refresh()
     {

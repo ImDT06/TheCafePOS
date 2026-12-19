@@ -1,3 +1,4 @@
+using TheCafePOS_WPF.Core;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Input;
@@ -55,7 +56,7 @@ public partial class LoginWindow : Window
 
     private void Tick()
     {
-        var now = DateTime.Now;
+        var now = CafeClock.Now;
         ClockTime.Text = now.ToString("HH:mm");
         ClockDate.Text = Vietnamese.TextInfo.ToTitleCase(now.ToString("dddd, dd/MM/yyyy", Vietnamese));
     }

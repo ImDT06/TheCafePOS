@@ -1,3 +1,4 @@
+using TheCafePOS_WPF.Core;
 using System;
 using TheCafePOS_WPF.Services.Interfaces;
 
@@ -59,7 +60,7 @@ namespace TheCafePOS_WPF.Services
         public static string TransferMemo(string orderRef)
         {
             string tail = new string(orderRef.Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
-            return $"CF{DateTime.Now:ddMM}{(tail.Length >= 4 ? tail[..4] : tail.PadLeft(4, '0'))}";
+            return $"CF{CafeClock.Now:ddMM}{(tail.Length >= 4 ? tail[..4] : tail.PadLeft(4, '0'))}";
         }
         public string GenerateQRUrl(decimal amount, string orderRef)
         {

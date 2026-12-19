@@ -13,13 +13,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The app dates orders in Vietnam time (CafeNow) but refunds and cash entries in the machine's time,
-      # which agree on the shop's till. On a UTC runner they fall on different days from 17:00 to 24:00 UTC
-      # and the report tests fail, so run in the shop's time zone.
-      - name: Use the shop's time zone
-        shell: pwsh
-        run: tzutil /s "SE Asia Standard Time"
-
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x

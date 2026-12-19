@@ -42,7 +42,7 @@ namespace TheCafePOS_WPF
 
         private void UpdateWallClock()
         {
-            var now = DateTime.Now;
+            var now = CafeClock.Now;
             TxtClockTime.Text = now.ToString("HH:mm:ss", Vietnamese);
             TxtClockDate.Text = Vietnamese.TextInfo.ToTitleCase(now.ToString("dddd, dd/MM/yyyy", Vietnamese));
             // Which shift is running, whose it is and since when; green when open, amber when no shift is open.

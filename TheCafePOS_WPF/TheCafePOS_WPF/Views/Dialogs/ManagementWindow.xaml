@@ -143,7 +143,8 @@
                   <TextBlock x:Name="StaffTitle" Text="Nhân viên mới" FontWeight="Bold" Margin="0,0,0,12" />
                   <TextBox md:HintAssist.Hint="Tên đăng nhập" x:Name="StaffName" Margin="0,4,0,10" />
                   <PasswordBox md:HintAssist.Hint="Mật khẩu (tối thiểu 8 ký tự)" x:Name="StaffPassword" Margin="0,4,0,10" />
-                  <PasswordBox md:HintAssist.Hint="Mã PIN 4–6 số (không bắt buộc)" x:Name="StaffPin" MaxLength="6" InputScope="Number" Margin="0,4,0,10" />
+                  <PasswordBox md:HintAssist.Hint="Mã PIN 4–6 số (không bắt buộc)" x:Name="StaffPin" MaxLength="6" InputScope="Number" Margin="0,4,0,10" PasswordChanged="StaffPin_PasswordChanged" />
+                  <TextBlock x:Name="StaffPinError" Visibility="Collapsed" Foreground="{StaticResource PosDanger}" TextWrapping="Wrap" FontSize="12" Margin="0,-6,0,10" AutomationProperties.LiveSetting="Assertive" />
                   <TextBlock x:Name="StaffEditHint" Text="Bỏ trống mật khẩu hoặc PIN nếu không muốn đổi." TextWrapping="Wrap" FontSize="12" Opacity="0.7" Visibility="Collapsed" />
                   <StackPanel x:Name="StaffActions" Visibility="Collapsed">
                     <TextBlock Text="Thao tác với tài khoản này:" TextWrapping="Wrap" Margin="0,16,0,8" />

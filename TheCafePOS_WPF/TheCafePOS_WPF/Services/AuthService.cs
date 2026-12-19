@@ -161,6 +161,7 @@ public sealed partial class AuthService : Interfaces.IAuthService
     private static void ClearLock(StaffAccount account) => (account.FailedLogins, account.LockLevel, account.LockedUntilUtc) = (0, 0, default);
     public void Login(string username, string password) => CurrentUser = Verify(username, password);
     public static bool IsValidPin(string pin) => pin.Length is >= 4 and <= 6 && pin.All(char.IsAsciiDigit);
+    public const string WeakPinMessage = "Mã PIN quá dễ đoán (một số lặp lại hoặc dãy liên tiếp như 1234, 9876). Chọn mã khác.";
     // One repeated digit (1111) or a run up or down (1234, 9876) is the first thing anyone tries.
     public static bool IsWeakPin(string pin) =>
         pin.Distinct().Count() == 1 || new[] { 1, -1 }.Any(step => Enumerable.Range(1, pin.Length - 1).All(i => pin[i] - pin[i - 1] == step));
@@ -229,7 +230,7 @@ public sealed partial class AuthService : Interfaces.IAuthService
     private static void SetPinHash(StaffAccount account, string pin)
     {
         if (!IsValidPin(pin)) throw new InvalidOperationException("Mã PIN gồm 4–6 chữ số.");
-        if (IsWeakPin(pin)) throw new InvalidOperationException("Mã PIN quá dễ đoán (một số lặp lại hoặc dãy liên tiếp như 1234, 9876). Chọn mã khác.");
+        if (IsWeakPin(pin)) throw new InvalidOperationException(WeakPinMessage);
         var salt = RandomNumberGenerator.GetBytes(16);
         account.PinSalt = Convert.ToBase64String(salt); account.PinHash = Convert.ToBase64String(Hash(pin, salt));
     }

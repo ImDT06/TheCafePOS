@@ -170,11 +170,24 @@ public partial class ManagementWindow : Window
         StaffActions.Visibility = account is { Role: "Cashier" } ? Visibility.Visible : Visibility.Collapsed;
         ToggleStaffButton.Content = account is { IsActive: false } ? "Mở khóa tài khoản" : "Khóa tài khoản";
     }
-    private void CreateStaff_Click(object sender, RoutedEventArgs e) => Run(() =>
+    private void StaffPin_PasswordChanged(object sender, RoutedEventArgs e) => StaffPinError.Visibility = Visibility.Collapsed;
+    // A bad PIN is told right under the PIN box, and before anything is saved, so a new account is never made without the PIN that was typed.
+    private void CreateStaff_Click(object sender, RoutedEventArgs e)
+    {
+        string pin = StaffPin.Password;
+        string? pinError = pin.Length == 0 ? null : !AuthService.IsValidPin(pin) ? "Mã PIN gồm 4–6 chữ số." : AuthService.IsWeakPin(pin) ? AuthService.WeakPinMessage : null;
+        if (pinError is not null)
+        {
+            FieldError.Mark(StaffPin, pinError);
+            StaffPinError.Text = pinError; StaffPinError.Visibility = Visibility.Visible; Status.Text = "";
+            return;
+        }
+        SaveStaffAccount();
+    }
+    private void SaveStaffAccount() => Run(() =>
     {
         if (Staff.SelectedItem is null && string.IsNullOrWhiteSpace(StaffName.Text)) throw FieldError.Mark(StaffName, "Nhập tên đăng nhập.");
         if ((Staff.SelectedItem is null || StaffPassword.Password.Length > 0) && StaffPassword.Password.Length < 8) throw FieldError.Mark(StaffPassword, "Mật khẩu tối thiểu 8 ký tự.");
-        if (StaffPin.Password.Length > 0 && !AuthService.IsValidPin(StaffPin.Password)) throw FieldError.Mark(StaffPin, "Mã PIN gồm 4–6 chữ số.");
         if (Staff.SelectedItem is StaffAccount acc)
         {
             if (!string.IsNullOrEmpty(StaffPassword.Password))

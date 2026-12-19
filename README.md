@@ -11,6 +11,18 @@ dotnet run --project TheCafePOS_WPF/TheCafePOS_WPF/TheCafePOS_WPF.csproj -c Rele
 
 Nếu Visual Studio hoặc bản ứng dụng cũ đang giữ file Debug, đóng bản đó trước khi build Debug; có thể build Release riêng.
 
+## Đóng gói bản phát hành
+
+```powershell
+powershell -File scripts/publish-release.ps1 -Version 1.0.0
+```
+
+Script chạy test hồi quy, unit và system, sau đó build bản self-contained cho Windows x64 (máy quán không cần cài .NET) và nén thành `artifacts/release/TheCafePOS-v1.0.0-win-x64.zip`. Nếu có test lỗi, script dừng và không tạo file zip. Bản zip gồm `TheCafePOS_WPF.exe` và thư mục `Images\`; hai thứ này phải để cùng một chỗ.
+
+- Cài đặt: giải nén ra một thư mục rồi chạy `TheCafePOS_WPF.exe`. Cập nhật: giải nén bản mới đè lên thư mục cũ. Dữ liệu nằm ở `%LOCALAPPDATA%\TheCafePOS` nên vẫn giữ nguyên.
+- File exe chưa ký số, nên lần đầu chạy Windows SmartScreen sẽ cảnh báo: chọn **More info → Run anyway**. Muốn ký số, xem [docs/app-control-diagnosis.md](docs/app-control-diagnosis.md).
+- Phát hành trên GitHub: push tag `vX.Y.Z` (ví dụ `git tag v1.0.0; git push origin v1.0.0`). Workflow **Release** sẽ chạy test, đóng gói và tạo GitHub Release có đính kèm file zip.
+
 1. Lần chạy đầu: tự đặt tên đăng nhập và mật khẩu chủ quán. Không có mật khẩu/PIN mặc định. Mật khẩu tối thiểu 8 ký tự.
 2. Chọn **Mở ca**, nhập tiền mặt đầu ca.
 3. **Quản trị** cho phép thêm/sửa món, giá cơ bản, danh mục, trạng thái bán; tạo nhân viên và cấu hình tài khoản nhận chuyển khoản.

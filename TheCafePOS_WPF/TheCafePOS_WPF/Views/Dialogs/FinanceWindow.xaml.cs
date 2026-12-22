@@ -56,7 +56,7 @@ public partial class FinanceWindow : Window
             var action = DataStoreService.RefundAction(_refundId, order.Id, order.TotalAmount, DataStoreService.CancelReason(RefundReason.Text), RefundReference.Text);
             if (_dialogs.Create<PinApprovalModal>(this, action).ShowDialog() != true) return;
             _finance.CancelOrder(_refundId, order.Id, RefundReason.Text, RefundReference.Text);
-            _refundId = Guid.NewGuid().ToString(); Refresh(); Status.Text = "Đã hủy đơn, hoàn đủ tiền và trả bao bì / nguyên liệu về kho.";
+            _refundId = Guid.NewGuid().ToString(); Refresh(); Status.Text = "Đã hủy đơn và hoàn đủ tiền. Bao bì đã trừ được cộng lại kho.";
         }
         catch (Exception ex) { Status.Text = ex.Message; }
     }

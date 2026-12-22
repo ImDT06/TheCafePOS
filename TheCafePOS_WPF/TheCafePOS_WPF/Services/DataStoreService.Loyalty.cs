@@ -188,8 +188,9 @@ public partial class DataStoreService
     private void RevokeLoyalty(Order order, decimal refunded)
     {
         var customer = Customers.FirstOrDefault(c => c.Phone == order.CustomerPhone);
-        if (customer is null || order.TotalAmount <= 0) return;
-        int shouldRevoke = (int)Math.Ceiling(order.StampsEarned * order.RefundedAmount / order.TotalAmount);
+        if (customer is null) return;
+        // A 0đ order gets here only when it is cancelled, which takes back everything.
+        int shouldRevoke = order.TotalAmount <= 0 ? order.StampsEarned : (int)Math.Ceiling(order.StampsEarned * order.RefundedAmount / order.TotalAmount);
         int delta = Math.Min(shouldRevoke, order.StampsEarned) - order.StampsRevoked;
         bool full = order.RefundedAmount >= order.TotalAmount;
         customer.Stamps = Math.Max(0, customer.Stamps - delta + (full ? order.StampsRedeemed : 0));

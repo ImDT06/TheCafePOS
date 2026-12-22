@@ -7,7 +7,7 @@ namespace TheCafePOS_WPF.Services.Interfaces
     {
         ObservableCollection<HeldOrderInfo> HeldOrders { get; }
 
-        void HoldOrder(ObservableCollection<OrderItem> items, decimal totalAmount, string note = "", string serviceType = "Mang đi");
+        void HoldOrder(ObservableCollection<OrderItem> items, decimal totalAmount, string note = "", string serviceType = "Mang đi", string channel = StoreSettings.Counter, string customerPhone = "");
         HeldOrderInfo? RecallOrder(string id);
         bool DiscardOrder(string id);
     }

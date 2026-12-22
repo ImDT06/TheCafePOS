@@ -23,6 +23,8 @@ public partial class DataStoreService
                 throw new InvalidOperationException("Tùy chọn đường/đá đã thay đổi. Vui lòng sửa món trước khi thanh toán.");
             if (item.SelectedToppings.Any(t => !product.AllowedToppingIds.Contains(t.ProductId) || !Products.Any(p => p.Id == t.ProductId && p.IsTopping && p.IsActive && Categories.Any(c => c.Id == p.CategoryId && c.IsActive))))
                 throw new InvalidOperationException("Topping đã ngừng bán hoặc không còn áp dụng. Vui lòng sửa món.");
+            if (item.SelectedToppings.FirstOrDefault(t => Products.Single(p => p.Id == t.ProductId).IsSoldOut) is { } soldOut)
+                throw new InvalidOperationException($"Topping {soldOut.Name} đang hết hàng. Vui lòng sửa món.");
         }
         if (items.Any(i => Products.Single(p => p.Id == i.ProductId).IsSoldOut)) throw new InvalidOperationException("Đơn có món đang hết hàng. Vui lòng bỏ món đó khỏi giỏ.");
         if (serviceType is not ("Mang đi" or "Tại chỗ")) throw new InvalidOperationException("Chọn loại đơn hợp lệ.");
@@ -42,7 +44,7 @@ public partial class DataStoreService
         foreach (var item in items.Where(i => i.IsBeverage))
         {
             string cupId = string.IsNullOrEmpty(item.PackagingId)
-                ? item.Size switch { "M" => "pack-1", "L" => "pack-2", "XL" => "pack-xl", _ => throw new InvalidOperationException("Size không hợp lệ.") }
+                ? item.Size switch { "M" => "pack-1", "L" => "pack-2", "XL" => "pack-xl", _ => throw new InvalidOperationException($"Size {item.Size} của {item.ProductName} chưa gán loại ly trong kho bao bì.") }
                 : item.PackagingId;
             foreach (var id in new[] { cupId, "pack-3", "pack-5" })
                 required[id] = checked(required.GetValueOrDefault(id) + item.Quantity);

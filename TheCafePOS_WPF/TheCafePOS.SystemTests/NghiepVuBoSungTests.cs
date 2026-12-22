@@ -315,7 +315,7 @@ public class NghiepVuBoSungTests : SystemTestBase
     {
         LoginAdmin();
         var drink = Menu(Coffee);
-        drink.Sizes.Add(new ProductSize { Name = "S" });
+        drink.Sizes.Add(new ProductSize { Name = "S", PackagingId = "" });
         Store.OpenShift(0);
         string error = ErrorOf(() => Store.ValidateCheckoutCart(new[] { Line(drink, "S", 1) }, MainViewModel.DefaultServiceType));
         Assert.That(error, Does.Contain("Size S").And.Contain("chưa gán loại ly"));

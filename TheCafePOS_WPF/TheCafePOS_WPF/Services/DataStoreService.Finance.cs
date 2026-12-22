@@ -25,7 +25,9 @@ public partial class DataStoreService
             return previous;
         }
         if (string.IsNullOrWhiteSpace(id)) throw new InvalidOperationException("Mã phiếu không hợp lệ.");
-        ValidateMoney(amount, reason);
+        // Cancelling an order the loyalty reward paid in full returns 0đ but still gives back stamps and packaging.
+        bool cancelsFreeOrder = alsoApply is not null && amount == 0;
+        ValidateMoney(cancelsFreeOrder ? 1 : amount, reason);
         var order = CompletedOrders.FirstOrDefault(o => o.Id == orderId && o.PaymentStatus == "Completed") ?? throw new InvalidOperationException("Không tìm thấy đơn đã thanh toán.");
         if (amount > order.RefundableAmount) throw new InvalidOperationException("Số tiền vượt phần còn được hoàn của đơn.");
         // Mixed orders hand back cash first, up to the cash still unrefunded; the rest goes back by transfer.

@@ -41,6 +41,7 @@ public static class OrderConfigurationService
             if (!product.IsBeverage || selection.Quantity is < 1 or > 10 || selections.Any(t => t.ProductId == selection.Id)) throw new InvalidOperationException("Topping không hợp lệ (tối đa 10 phần mỗi loại/ly).");
             var topping = menu.FirstOrDefault(p => p.Id == selection.Id && p.IsActive && p.IsTopping && product.AllowedToppingIds.Contains(p.Id))
                 ?? throw new InvalidOperationException("Topping không có sẵn cho món này.");
+            if (topping.IsSoldOut) throw new InvalidOperationException($"Topping {topping.Name} đang hết hàng.");
             selections.Add(new() { ProductId = topping.Id, Name = topping.Name, UnitPrice = topping.BasePrice, Quantity = selection.Quantity });
         }
         return new OrderItem

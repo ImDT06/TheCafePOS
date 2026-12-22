@@ -471,8 +471,11 @@ namespace TheCafePOS_WPF.ViewModels
             Changed();
         }
 
+        /// <summary>Empties the cart for another customer: member, channel, service type and discount belong to the order that left.</summary>
         public void ClearCart()
         {
+            Discount = 0; DiscountReason = ""; ServiceType = DefaultServiceType; CustomerPhone = "";
+            _channel = StoreSettings.Counter;
             CheckoutId = Guid.NewGuid().ToString();
             CartItems.Clear();
         }
@@ -566,8 +569,6 @@ namespace TheCafePOS_WPF.ViewModels
         /// <summary>Resets the cart and all adjustments for the next customer.</summary>
         public void StartNewOrder()
         {
-            Discount = 0; DiscountReason = ""; ServiceType = DefaultServiceType; CustomerPhone = "";
-            _channel = StoreSettings.Counter;
             ClearCart();
             LoadNextOrderNumber();
             // The sale may have changed best sellers; keep the cashier's section unless it disappeared.
@@ -594,7 +595,7 @@ namespace TheCafePOS_WPF.ViewModels
         public void HoldCurrentOrder(string note = "")
         {
             if (!HasItems) return;
-            _holds.HoldOrder(CartItems, Subtotal, note, ServiceType);
+            _holds.HoldOrder(CartItems, Subtotal, note, ServiceType, _channel, CustomerPhone);
             ClearCart();
         }
 
@@ -608,7 +609,7 @@ namespace TheCafePOS_WPF.ViewModels
             var moving = linesToMove.Where(CartItems.Contains).Distinct().ToList();
             if (moving.Count == 0) return "Chọn ít nhất một món để tách sang hóa đơn mới.";
             if (moving.Count == CartItems.Count) return "Phải giữ lại ít nhất một món trên hóa đơn hiện tại.";
-            _holds.HoldOrder(new ObservableCollection<OrderItem>(moving), moving.Sum(i => i.TotalPrice), $"Tách từ đơn #{CurrentDailyOrderNumber:D2}", ServiceType);
+            _holds.HoldOrder(new ObservableCollection<OrderItem>(moving), moving.Sum(i => i.TotalPrice), $"Tách từ đơn #{CurrentDailyOrderNumber:D2}", ServiceType, _channel);
             foreach (var item in moving) CartItems.Remove(item);
             return null;
         }
@@ -616,7 +617,15 @@ namespace TheCafePOS_WPF.ViewModels
         public void RecallHeldOrder(HeldOrderInfo held)
         {
             ClearCart();
+            // The owner may have removed the channel or the member while the order was on hold.
+            if (_settings.Settings.Channels.Any(c => c.Name == held.Channel)) _channel = held.Channel;
+            if (!IsAppOrder)
+            {
+                ServiceType = held.ServiceType;
+                CustomerPhone = _customers.FindCustomer(held.CustomerPhone) is null ? "" : held.CustomerPhone;
+            }
             foreach (var item in held.Items) CartItems.Add(item);
+            Changed();
         }
 
         #endregion

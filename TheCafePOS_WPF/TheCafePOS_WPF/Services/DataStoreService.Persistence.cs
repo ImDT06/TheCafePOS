@@ -133,6 +133,7 @@ public partial class DataStoreService
         _auth.RequireSignedIn();
         if (CurrentShift.Status == "Open") throw new InvalidOperationException("Ca hiện tại chưa đóng.");
         if (initialCash < 0) throw new InvalidOperationException("Tiền đầu ca không được âm.");
+        if (!Core.CashAmount.IsValid(initialCash)) throw new InvalidOperationException("Tiền đầu ca phải là số nguyên (đồng).");
         Mutate(() => CurrentShift = new Shift { CashierName = _auth.CurrentUser!.Username, InitialCash = initialCash });
     }
     public decimal ExpectedCash => CurrentShift.InitialCash + CompletedOrders.Where(o => o.ShiftId == CurrentShift.Id && o.PaymentStatus == "Completed").Sum(o => o.CashPortion)
@@ -154,6 +155,7 @@ public partial class DataStoreService
     {
         RequireOpenShift();
         if (actualCash < 0) throw new InvalidOperationException("Tiền thực tế không được âm.");
+        if (!Core.CashAmount.IsValid(actualCash)) throw new InvalidOperationException("Tiền thực tế phải là số nguyên (đồng).");
         Mutate(() => { CurrentShift.ActualCash = actualCash; CurrentShift.ExpectedCash = ExpectedCash; CurrentShift.EndTime = CafeClock.Now; CurrentShift.Status = "Closed"; Shifts.Add(CurrentShift); });
     }
     public Order Checkout(IEnumerable<OrderItem> cart, string method, decimal cash, string checkoutId, bool qrApproved = false, string serviceType = "Mang đi", decimal discount = 0, string discountReason = "", string customerPhone = "", bool useReward = false, string channel = StoreSettings.Counter, decimal transferAmount = 0)
@@ -222,7 +224,7 @@ public partial class DataStoreService
             (product.AllowIce && product.IceChoices != null && !product.IceChoices.Contains(product.DefaultIceChoice)))
             throw new InvalidOperationException("Lựa chọn đường/đá mặc định phải nằm trong tùy chọn của món.");
         if (product.IsTopping && product.IsRetailItem) throw new InvalidOperationException("Chọn một loại: topping hoặc hàng bán lẻ.");
-        if (product.IsBeverage && (product.Sizes.Count == 0 || product.Sizes.Select(s => s.Name).Distinct().Count() != product.Sizes.Count || product.Sizes.Any(s => string.IsNullOrWhiteSpace(s.Name) || s.ExtraPrice < 0 || s.ExtraPrice != decimal.Truncate(s.ExtraPrice) || !PackagingInventory.Any(p => p.Id == s.PackagingId)))) throw new InvalidOperationException("Cần ít nhất một size, phụ thu nguyên không âm và bao bì hợp lệ.");
+        if (product.IsBeverage && (product.Sizes.Count == 0 || product.Sizes.Select(s => (s.Name ?? "").Trim()).Distinct(StringComparer.CurrentCultureIgnoreCase).Count() != product.Sizes.Count || product.Sizes.Any(s => string.IsNullOrWhiteSpace(s.Name) || s.ExtraPrice < 0 || s.ExtraPrice != decimal.Truncate(s.ExtraPrice) || !PackagingInventory.Any(p => p.Id == s.PackagingId)))) throw new InvalidOperationException("Cần ít nhất một size, phụ thu nguyên không âm và bao bì hợp lệ.");
         if (product.AllowedToppingIds.Any(id => id == product.Id || !Products.Any(p => p.Id == id && p.IsTopping))) throw new InvalidOperationException("Danh sách topping không hợp lệ.");
         // Extra sections ("Món Mới Phải Thử"…): only existing categories, never the main one, each once.
         product.FeaturedCategoryIds = product.FeaturedCategoryIds.Distinct().Where(id => id != product.CategoryId && Categories.Any(c => c.Id == id)).ToList();

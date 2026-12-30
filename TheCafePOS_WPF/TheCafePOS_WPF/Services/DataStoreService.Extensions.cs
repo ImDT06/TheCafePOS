@@ -55,13 +55,17 @@ public partial class DataStoreService
             if (index < 0) PackagingInventory.Add(saved); else PackagingInventory[index] = saved;
         });
     }
+    /// <summary>The cart on the sales screen, which is not saved until it is held or paid; set by the sales screen (FR-13.04).</summary>
+    public Func<IEnumerable<OrderItem>>? OpenCart { get; set; }
+
     public void DeletePackagingItem(string id)
     {
         _auth.RequireManager();
         var item = PackagingInventory.FirstOrDefault(p => p.Id == id) ?? throw new InvalidOperationException("Bao bì không tồn tại.");
         if (CorePackagingIds.Contains(id)) throw new InvalidOperationException("Không thể xóa bao bì mặc định (ly M/L/XL, nắp, ống hút) vì hệ thống dùng khi bán hàng.");
         if (Products.Any(p => p.Sizes.Any(s => s.PackagingId == id))) throw new InvalidOperationException("Không thể xóa bao bì đang được gán cho size của món.");
-        if ((_db.Read<List<HeldOrderInfo>>("held-orders") ?? new()).Any(h => h.Items.Any(i => i.PackagingId == id)) || Draft?.Items.Any(i => i.PackagingId == id) == true)
+        if ((_db.Read<List<HeldOrderInfo>>("held-orders") ?? new()).Any(h => h.Items.Any(i => i.PackagingId == id)) || Draft?.Items.Any(i => i.PackagingId == id) == true
+            || OpenCart?.Invoke().Any(i => i.PackagingId == id) == true)
             throw new InvalidOperationException("Bao bì đang được dùng trong giỏ hàng hoặc đơn giữ.");
         if (item.StockQuantity != 0) throw new InvalidOperationException("Kiểm kê tồn về 0 trước khi xóa để giữ lịch sử kho.");
         Mutate(() => PackagingInventory.Remove(item));

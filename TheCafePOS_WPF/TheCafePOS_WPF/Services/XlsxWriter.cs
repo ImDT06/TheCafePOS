@@ -3,6 +3,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Security;
 using System.Text;
+using System.Xml;
 
 namespace TheCafePOS_WPF.Services;
 
@@ -64,6 +65,24 @@ public static class XlsxWriter
     }
 
     private static string Column(int i) { string s = ""; for (i++; i > 0; i = (i - 1) / 26) s = (char)('A' + (i - 1) % 26) + s; return s; }
-    private static string SheetName(string n) => new string(n.Where(ch => !"[]:*?/\\".Contains(ch)).ToArray()) is { Length: > 31 } s ? s[..31] : n;
-    private static string Esc(string s) => SecurityElement.Escape(s) ?? "";
+    // Excel refuses a sheet name with [ ] : * ? / \ or longer than 31 characters.
+    private static string SheetName(string n)
+    {
+        string clean = new string(n.Where(ch => !"[]:*?/\\".Contains(ch)).ToArray());
+        return clean.Length > 31 ? clean[..31] : clean;
+    }
+
+    // Characters XML does not allow (control characters such as U+0001 pasted into a reason) are dropped, or the sheet
+    // cannot be opened; surrogate pairs (emoji) are kept whole.
+    private static string Esc(string s)
+    {
+        var sb = new StringBuilder(s.Length);
+        for (int i = 0; i < s.Length; i++)
+        {
+            char c = s[i];
+            if (char.IsHighSurrogate(c) && i + 1 < s.Length && XmlConvert.IsXmlSurrogatePair(s[i + 1], c)) { sb.Append(c).Append(s[i + 1]); i++; }
+            else if (XmlConvert.IsXmlChar(c)) sb.Append(c);
+        }
+        return SecurityElement.Escape(sb.ToString()) ?? "";
+    }
 }

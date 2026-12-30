@@ -95,19 +95,20 @@ internal static class CoreRegression
         Reject(() => store.Checkout(cart, "Cash", 25000, "after-close"), "Closed shift blocks payment");
         store.OpenShift(20000);
         Check(store.ExpectedCash == 20000, "New shift excludes previous sales");
+        // XL costs 10.000đ more than M on this menu; checkout charges the menu price (FR-03.03), not the 25.000đ the line carried.
         cart[0].Size = "XL";
         int xlBefore = store.PackagingInventory.Single(p => p.Id == "pack-xl").StockQuantity;
-        store.Checkout(cart, "Cash", 25000, "second-shift");
+        store.Checkout(cart, "Cash", 35000, "second-shift");
         Check(store.PackagingInventory.Single(p => p.Id == "pack-xl").StockQuantity == xlBefore - 1, "XL uses XL packaging");
-        Check(store.ExpectedCash == 45000, "New shift totals only its own cash orders");
+        Check(store.ExpectedCash == 55000, "New shift totals only its own cash orders");
         var secondShiftId = store.CurrentShift.Id;
-        store.CloseShift(45000);
+        store.CloseShift(55000);
         TestHost.Holds.HoldOrder(cart, 25000, "restart test");
         TestHost.Bank.SaveSettings(new BankSettings { BankId = "MB", AccountNo = "1234567890", AccountName = "TEST ACCOUNT" });
         var report = ReportService.Calculate(store.CompletedOrders, CafeClock.Today, CafeClock.Today);
-        Check(report.Orders.Count == 3 && report.Revenue == 100000 && report.Cash == 75000 && report.Transfer == 25000, "Report payment totals reconcile");
+        Check(report.Orders.Count == 3 && report.Revenue == 110000 && report.Cash == 85000 && report.Transfer == 25000, "Report payment totals reconcile");
         Check(report.Products.Single().Quantity == 4, "Product report sums quantities");
-        Check(ReportService.Calculate(store.CompletedOrders, CafeClock.Today, CafeClock.Today, secondShiftId).Revenue == 25000, "Report shift filter");
+        Check(ReportService.Calculate(store.CompletedOrders, CafeClock.Today, CafeClock.Today, secondShiftId).Revenue == 35000, "Report shift filter");
         Check(ReportService.Calculate(store.CompletedOrders, CafeClock.Today.AddDays(-1), CafeClock.Today.AddDays(-1)).Revenue == 0, "Report date filter");
         Reject(() => ReportService.Calculate(store.CompletedOrders, CafeClock.Today, CafeClock.Today.AddDays(-1)), "Reject reversed date range");
         Check(ReportService.ToWorkbook(report, "", null, null).Single(s => s.Name == "Đơn hàng").Rows.Any(r => r.Contains("cash-order")), "Excel includes persisted order reference");

@@ -6,6 +6,30 @@ public static class OrderConfigurationService
 {
     public static readonly int[] Levels = { 0, 30, 50, 70, 100 };
     public static OrderItem Clone(OrderItem item) => JsonSerializer.Deserialize<OrderItem>(JsonSerializer.Serialize(item))!;
+
+    /// <summary>
+    /// Brings a cart line to the menu as it is now: name, base price, size surcharge, the size's cup and topping prices.
+    /// A line keeps what the cashier chose (size, toppings, sugar, ice, quantity) but is charged at the time of payment
+    /// (SRS FR-03.03), also when it waited in a held order while the owner changed the menu (FR-05.03).
+    /// Products, sizes or toppings that no longer exist are left as they are, so checkout validation can name them.
+    /// </summary>
+    public static void Reprice(OrderItem item, IEnumerable<Product> menu)
+    {
+        var product = menu.FirstOrDefault(p => p.Id == item.ProductId);
+        if (product is null) return;
+        item.ProductName = product.Name;
+        item.BasePrice = product.BasePrice;
+        if (product.IsBeverage && product.Sizes.FirstOrDefault(s => s.Name == item.Size) is { } size)
+        {
+            item.SizeExtraPrice = size.ExtraPrice;
+            item.PackagingId = size.PackagingId;
+        }
+        else if (!product.IsBeverage) item.SizeExtraPrice = 0;
+        foreach (var topping in item.SelectedToppings)
+            if (menu.FirstOrDefault(p => p.Id == topping.ProductId) is { } current) { topping.UnitPrice = current.BasePrice; topping.Name = current.Name; }
+        item.ToppingsPrice = item.SelectedToppings.Sum(t => t.UnitPrice * t.Quantity);
+        item.Toppings = item.SelectedToppings.Select(t => $"{t.Quantity} × {t.Name}").ToList();
+    }
     public static string? ResolveChoice(List<string>? choices, string? current, string? fallback)
     {
         if (choices is null || choices.Count == 0) return null;

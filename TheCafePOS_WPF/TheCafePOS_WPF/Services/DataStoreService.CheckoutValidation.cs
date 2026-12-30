@@ -8,7 +8,9 @@ public partial class DataStoreService
     public void ValidateCheckoutCart(IEnumerable<OrderItem> cart, string serviceType)
     {
         RequireOpenShift();
-        var items = cart.ToList();
+        // Checked as they will be charged: today's prices and the cup each size uses now (FR-03.03).
+        var items = cart.Select(OrderConfigurationService.Clone).ToList();
+        foreach (var item in items) OrderConfigurationService.Reprice(item, Products);
         if (items.Count == 0 || items.Any(i => i.Quantity <= 0 || i.UnitPrice < 0)) throw new InvalidOperationException("Đơn hàng không hợp lệ.");
         if (items.Any(i => !Products.Any(p => p.Id == i.ProductId && p.IsActive && Categories.Any(c => c.Id == p.CategoryId && c.IsActive)))) throw new InvalidOperationException("Đơn có món đã ngừng bán. Vui lòng cập nhật giỏ hàng.");
         foreach (var item in items)

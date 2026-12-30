@@ -170,9 +170,9 @@ public class ValidateCheckoutCartTests
     public void Cup_missing_from_packaging_is_refused()
     {
         OpenShift();
-        var cart = Cart(1);
-        cart[0].PackagingId = "pack-da-xoa";
-        AssertRefused(cart, "Mang đi", "Chưa cấu hình bao bì: pack-da-xoa");
+        // The cup comes from the size as the menu has it now (BR-03), so a broken size setting is what blocks the sale.
+        _coffee.Sizes.Single(s => s.Name == "M").PackagingId = "pack-da-xoa";
+        AssertRefused(Cart(1), "Mang đi", "Chưa cấu hình bao bì: pack-da-xoa");
     }
 
     private void AssertRefused(IEnumerable<OrderItem> cart, string serviceType, string message)

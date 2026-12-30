@@ -24,6 +24,8 @@ namespace TheCafePOS_WPF.Models
         public decimal PromotionAmount { get; set; }
         public string PromotionName { get; set; } = string.Empty;
         public string CustomerPhone { get; set; } = string.Empty;
+        // The member profile the order was sold to; empty on orders saved before it was recorded.
+        public string CustomerId { get; set; } = string.Empty;
         // Loyalty stamps: drinks counted on this order, stamps spent on the reward and stamps taken back by refunds.
         public int StampsEarned { get; set; }
         public int StampsRedeemed { get; set; }

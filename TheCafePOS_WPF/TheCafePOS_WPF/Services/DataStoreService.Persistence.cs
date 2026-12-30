@@ -164,6 +164,8 @@ public partial class DataStoreService
         var existing = CompletedOrders.FirstOrDefault(o => o.Id == checkoutId);
         if (existing is not null) return existing;
         var items = JsonSerializer.Deserialize<List<OrderItem>>(JsonSerializer.Serialize(cart.ToList()))!;
+        // Each line is saved with the price and cup of the moment of payment (FR-03.03), whatever the cart carried.
+        foreach (var item in items) OrderConfigurationService.Reprice(item, Products);
         ValidateCheckoutCart(items, channel == StoreSettings.Counter ? serviceType : "Mang đi");
         decimal subtotal = items.Sum(i => i.TotalPrice);
         var customer = string.IsNullOrWhiteSpace(customerPhone) ? null : FindCustomer(customerPhone) ?? throw new InvalidOperationException("Không tìm thấy khách hàng thành viên.");
@@ -199,7 +201,7 @@ public partial class DataStoreService
         if (method == "VietQR" && (!qrApproved || !_auth.HasPaymentApproval(checkoutId, total))) throw new InvalidOperationException("Cần xác nhận đã nhận chuyển khoản.");
         if (method == "Mixed" && (!qrApproved || !_auth.HasPaymentApproval(checkoutId, transferAmount))) throw new InvalidOperationException("Cần xác nhận đã nhận phần chuyển khoản.");
         if (serviceType is not ("Mang đi" or "Tại chỗ")) throw new InvalidOperationException("Chọn loại đơn hợp lệ.");
-        var order = new Order { ServiceType = serviceType, FulfillmentStatus = "Chờ làm", PaidAt = DateTimeOffset.Now, CreatedAt = CafeNow, Id = checkoutId, ShiftId = CurrentShift.Id, DailyOrderNumber = GetNextDailyOrderNumber(), Items = items, SubtotalAmount = subtotal, DiscountAmount = discount, DiscountReason = discountReason.Trim(), PromotionAmount = promoAmount, PromotionName = promos.Names, CustomerPhone = customer?.Phone ?? "", StampsRedeemed = useReward ? Settings.StampsForReward : 0, RewardAmount = rewardAmount, Channel = channel, ChannelSurcharge = surcharge, VatPercent = vatPercent, VatIncluded = vatIncluded, VatAmount = vat, TotalAmount = total, PaymentMethod = method, TransferAmount = method == "Mixed" ? transferAmount : 0, CashGiven = method is "Cash" or "Mixed" ? cash : 0, ChangeReturned = method is "Cash" or "Mixed" ? cash - cashDue : 0 };
+        var order = new Order { ServiceType = serviceType, FulfillmentStatus = "Chờ làm", PaidAt = DateTimeOffset.Now, CreatedAt = CafeNow, Id = checkoutId, ShiftId = CurrentShift.Id, DailyOrderNumber = GetNextDailyOrderNumber(), Items = items, SubtotalAmount = subtotal, DiscountAmount = discount, DiscountReason = discountReason.Trim(), PromotionAmount = promoAmount, PromotionName = promos.Names, CustomerPhone = customer?.Phone ?? "", CustomerId = customer?.Id ?? "", StampsRedeemed = useReward ? Settings.StampsForReward : 0, RewardAmount = rewardAmount, Channel = channel, ChannelSurcharge = surcharge, VatPercent = vatPercent, VatIncluded = vatIncluded, VatAmount = vat, TotalAmount = total, PaymentMethod = method, TransferAmount = method == "Mixed" ? transferAmount : 0, CashGiven = method is "Cash" or "Mixed" ? cash : 0, ChangeReturned = method is "Cash" or "Mixed" ? cash - cashDue : 0 };
         foreach (var item in items) { item.OrderId = order.Id; item.ReadyQuantity = item.DeliveredQuantity = 0; }
         Mutate(() =>
         {

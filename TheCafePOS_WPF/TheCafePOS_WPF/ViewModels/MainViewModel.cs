@@ -53,6 +53,8 @@ namespace TheCafePOS_WPF.ViewModels
             _auth = auth;
             _holds = holds;
             _stickers = stickers;
+            // Packaging used by this cart cannot be deleted from the management window meanwhile (FR-13.04).
+            if (orders is DataStoreService store) store.OpenCart = () => CartItems;
             ReloadSettings();
             CartItems.CollectionChanged += (_, _) =>
             {
@@ -624,7 +626,8 @@ namespace TheCafePOS_WPF.ViewModels
                 ServiceType = held.ServiceType;
                 CustomerPhone = _customers.FindCustomer(held.CustomerPhone) is null ? "" : held.CustomerPhone;
             }
-            foreach (var item in held.Items) CartItems.Add(item);
+            // The subtotal is worked out again at today's prices (FR-05.03), the same prices checkout charges.
+            foreach (var item in held.Items) { OrderConfigurationService.Reprice(item, _catalog.Products); CartItems.Add(item); }
             Changed();
         }
 

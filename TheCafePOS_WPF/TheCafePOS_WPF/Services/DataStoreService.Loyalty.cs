@@ -46,7 +46,11 @@ public partial class DataStoreService
             customer.Phone = target;
             foreach (var order in CompletedOrders.Where(o => o.CustomerPhone == old)) order.CustomerPhone = target;
         });
+        if (target != old) CustomerPhoneChanged?.Invoke(old, target);
     }
+
+    /// <summary>Old and new number after the owner renumbers a member, so held carts stay linked to them (FR-12.03).</summary>
+    public event Action<string, string>? CustomerPhoneChanged;
 
     // Removes the member profile and its points; paid orders keep their phone for reports and refunds still work.
     public void DeleteCustomer(string phone)
@@ -188,7 +192,9 @@ public partial class DataStoreService
     private void RevokeLoyalty(Order order, decimal refunded)
     {
         var customer = Customers.FirstOrDefault(c => c.Phone == order.CustomerPhone);
-        if (customer is null) return;
+        // The profile that bought this order was deleted, and its stamps with it (FR-12.03). A new profile that later
+        // registered the same number did not earn them, so it keeps its own stamps and spending.
+        if (customer is null || order.CustomerId.Length > 0 && order.CustomerId != customer.Id) return;
         // A 0đ order gets here only when it is cancelled, which takes back everything.
         int shouldRevoke = order.TotalAmount <= 0 ? order.StampsEarned : (int)Math.Ceiling(order.StampsEarned * order.RefundedAmount / order.TotalAmount);
         int delta = Math.Min(shouldRevoke, order.StampsEarned) - order.StampsRevoked;

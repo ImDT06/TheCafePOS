@@ -3,6 +3,8 @@ namespace TheCafePOS_WPF.Models;
 
 public class Customer
 {
+    // Tells a profile apart from a later one that registers the same number after the first was deleted.
+    public string Id { get; set; } = Guid.NewGuid().ToString();
     public string Phone { get; set; } = "";
     public string Name { get; set; } = "";
     // Drinks bought since the last reward; each reward uses StoreSettings.StampsForReward of them.

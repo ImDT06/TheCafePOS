@@ -1,6 +1,7 @@
 using TheCafePOS_WPF.Core;
 using System;
 using System.Collections.ObjectModel;
+using System.Linq;
 using TheCafePOS_WPF.Models;
 using TheCafePOS_WPF.Services.Interfaces;
 
@@ -30,6 +31,17 @@ namespace TheCafePOS_WPF.Services
         {
             _orders = orders;
             HeldOrders = new ObservableCollection<HeldOrderInfo>(db.Read<System.Collections.Generic.List<HeldOrderInfo>>("held-orders") ?? new());
+            if (orders is DataStoreService store) store.CustomerPhoneChanged += FollowNewPhone;
+        }
+
+        // A held cart is linked to the member by number; when the owner changes the number, the cart follows (FR-12.03).
+        private void FollowNewPhone(string oldPhone, string newPhone)
+        {
+            var linked = HeldOrders.Where(h => h.CustomerPhone == oldPhone).ToList();
+            if (linked.Count == 0) return;
+            foreach (var held in linked) held.CustomerPhone = newPhone;
+            try { _orders.SaveWorkspace(HeldOrders, null); }
+            catch { foreach (var held in linked) held.CustomerPhone = oldPhone; throw; }
         }
 
         public void HoldOrder(ObservableCollection<OrderItem> items, decimal totalAmount, string note = "", string serviceType = "Mang đi", string channel = StoreSettings.Counter, string customerPhone = "")

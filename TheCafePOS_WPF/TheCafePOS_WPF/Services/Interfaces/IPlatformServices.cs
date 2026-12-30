@@ -11,7 +11,7 @@ namespace TheCafePOS_WPF.Services.Interfaces
 
         void ValidateSettings();
         void SaveSettings(BankSettings settings);
-        string GenerateQRUrl(decimal amount, string orderRef);
+        string GenerateQRUrl(decimal amount, string transferMemo);
     }
 
     /// <summary>Automatic confirmation of VietQR transfers through SePay.</summary>

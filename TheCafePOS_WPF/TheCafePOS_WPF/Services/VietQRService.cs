@@ -45,7 +45,7 @@ namespace TheCafePOS_WPF.Services
         private static void Validate(BankSettings settings)
         {
             if (string.IsNullOrWhiteSpace(settings.BankId) || !System.Text.RegularExpressions.Regex.IsMatch(settings.BankId, "^[A-Za-z0-9]+$") || !System.Text.RegularExpressions.Regex.IsMatch(settings.AccountNo, "^[0-9]{4,30}$") || string.IsNullOrWhiteSpace(settings.AccountName))
-                throw new InvalidOperationException("Vui lòng cấu hình tài khoản nhận tiền hợp lệ trong Quản trị > Chuyển khoản.");
+                throw new InvalidOperationException("Vui lòng cấu hình tài khoản nhận tiền hợp lệ trong Quản trị > Cài đặt > Chuyển khoản.");
         }
         public void SaveSettings(BankSettings settings)
         {
@@ -56,17 +56,18 @@ namespace TheCafePOS_WPF.Services
         }
 
         // Short, letters/digits only (banks strip symbols): CF + ddMM + 4 chars of the checkout id, e.g. "CF1010A3F9".
+        // It holds today's date, so make it once per payment: a second call after midnight gives another text.
         // Unique enough to match a transfer to its order, and easy for staff to read on the bank app.
         public static string TransferMemo(string orderRef)
         {
             string tail = new string(orderRef.Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
             return $"CF{CafeClock.Now:ddMM}{(tail.Length >= 4 ? tail[..4] : tail.PadLeft(4, '0'))}";
         }
-        public string GenerateQRUrl(decimal amount, string orderRef)
+        public string GenerateQRUrl(decimal amount, string transferMemo)
         {
             var settings = Settings;
             Validate(settings);
-            string memo = Uri.EscapeDataString(TransferMemo(orderRef));
+            string memo = Uri.EscapeDataString(transferMemo);
             // img.vietqr.io now redirects .png to SVG, which WPF cannot decode; SePay's generator returns a real PNG.
             return $"https://qr.sepay.vn/img?acc={settings.AccountNo}&bank={Uri.EscapeDataString(settings.BankId)}&amount={(long)amount}&des={memo}&template=compact";
         }

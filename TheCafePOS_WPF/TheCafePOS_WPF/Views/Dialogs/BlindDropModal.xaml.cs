@@ -26,7 +26,7 @@ namespace TheCafePOS_WPF.Views.Dialogs
 
         private void BtnConfirmDrop_Click(object sender, RoutedEventArgs e)
         {
-            if (!decimal.TryParse(TxtActualCashInput.Text, out decimal actualCash) || actualCash < 0)
+            if (!Core.CashAmount.TryParse(TxtActualCashInput.Text, out decimal actualCash))
             {
                 MessageBox.Show("Vui lòng nhập số tiền hợp lệ!", "Cảnh báo", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;

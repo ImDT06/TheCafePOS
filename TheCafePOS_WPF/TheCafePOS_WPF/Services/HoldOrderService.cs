@@ -14,6 +14,8 @@ namespace TheCafePOS_WPF.Services
         public decimal TotalAmount { get; set; }
         public string Note { get; set; } = string.Empty;
         public string ServiceType { get; set; } = "Mang đi";
+        public string Channel { get; set; } = StoreSettings.Counter;
+        public string CustomerPhone { get; set; } = "";
 
         public string DisplaySummary => $"Đơn giữ {HeldTime:HH:mm:ss} - {Items.Count} món ({TotalAmount:N0}đ)";
     }
@@ -30,7 +32,7 @@ namespace TheCafePOS_WPF.Services
             HeldOrders = new ObservableCollection<HeldOrderInfo>(db.Read<System.Collections.Generic.List<HeldOrderInfo>>("held-orders") ?? new());
         }
 
-        public void HoldOrder(ObservableCollection<OrderItem> items, decimal totalAmount, string note = "", string serviceType = "Mang đi")
+        public void HoldOrder(ObservableCollection<OrderItem> items, decimal totalAmount, string note = "", string serviceType = "Mang đi", string channel = StoreSettings.Counter, string customerPhone = "")
         {
             if (items == null || items.Count == 0) return;
 
@@ -38,7 +40,7 @@ namespace TheCafePOS_WPF.Services
             {
                 HeldTime = CafeClock.Now,
                 TotalAmount = totalAmount,
-                Note = note, ServiceType = serviceType
+                Note = note, ServiceType = serviceType, Channel = channel, CustomerPhone = customerPhone
             };
 
             foreach (var item in items)

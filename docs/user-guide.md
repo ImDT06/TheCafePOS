@@ -36,7 +36,8 @@ Dành cho chủ quán và nhân viên bán hàng. Phần cài đặt nằm ở [
 - Thành tiền = (giá cơ bản + phụ thu size + topping mỗi ly) × số lượng.
 - Menu **⋯** trên dòng món dùng để sửa tùy chọn hoặc tách một ly ra sửa riêng. Dòng gốc chỉ giảm sau khi lưu.
 - Xóa món có nút **Hoàn tác** trong 6 giây. Xóa cả đơn phải xác nhận.
-- Đơn giữ bảo toàn giá và tùy chọn lúc thêm món. Nếu món, size hoặc topping đã ngừng bán, cần sửa hoặc xóa dòng đó trước khi thanh toán.
+- Đơn giữ nhớ kênh bán, hình thức phục vụ và khách thành viên; giỏ mới bắt đầu lại từ Tại quầy, Mang đi, chưa gắn khách. Giảm giá tay phải nhập lại.
+- Đơn giữ bảo toàn giá và tùy chọn lúc thêm món. Nếu món, size hoặc topping đã ngừng bán hay hết hàng, cần sửa hoặc xóa dòng đó trước khi thanh toán.
 - Khi đóng cửa sổ bình thường, giỏ chưa thanh toán tự chuyển thành đơn giữ.
 - Ô nhập tiền và số lượng mở được bàn phím số trên màn hình. Hủy bàn phím không thay đổi giá trị cũ.
 

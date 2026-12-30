@@ -21,6 +21,7 @@ public partial class DataStoreService
     // Any signed-in staff may flag sold-out so the counter can react without a manager.
     public void SetProductSoldOut(string id, bool soldOut)
     {
+        _auth.RequireSignedIn();
         var product = Products.FirstOrDefault(p => p.Id == id) ?? throw new InvalidOperationException("Món không tồn tại.");
         if (product.IsSoldOut != soldOut) Mutate(() => product.IsSoldOut = soldOut);
     }

@@ -86,9 +86,9 @@ public partial class OptionCustomModal : Window
         foreach (var choice in product.IceChoices ?? new())
             AddChoice(IceChoices, "ice", choice, choice == _iceChoice, () => _iceChoice = choice);
         foreach (var topping in _catalog.Products.Where(p => product.IsBeverage && p.IsTopping && p.IsActive && product.AllowedToppingIds.Contains(p.Id) && _catalog.Categories.Any(c => c.Id == p.CategoryId && c.IsActive)))
-            AddTopping(topping, existing?.SelectedToppings.FirstOrDefault(t => t.ProductId == topping.Id)?.Quantity ?? 0);
+            AddTopping(topping, topping.IsSoldOut ? 0 : existing?.SelectedToppings.FirstOrDefault(t => t.ProductId == topping.Id)?.Quantity ?? 0);
         if (_toppings.Count == 0) { ToppingSection.Visibility = Visibility.Collapsed; ToppingColumn.Width = new GridLength(0); }
-        bool missingTopping = existing?.SelectedToppings.Any(t => !_toppings.Any(c => c.Product.Id == t.ProductId)) == true;
+        bool missingTopping = existing?.SelectedToppings.Any(t => !_toppings.Any(c => c.Product.Id == t.ProductId && !c.Product.IsSoldOut)) == true;
         bool missingSize = existing is { IsBeverage: true } && existing.Size != _size;
         bool changedOptions = existing != null &&
             ((product.AllowSugar && product.SugarChoices != null && existing.SugarChoice != _sugarChoice) ||
@@ -160,7 +160,7 @@ public partial class OptionCustomModal : Window
         DockPanel.SetDock(label, Dock.Right); header.Children.Add(label);
         var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         labels.Children.Add(new TextBlock { Text = product.Name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = product.Name });
-        labels.Children.Add(new TextBlock { Text = $"+{product.BasePrice:N0}đ", FontSize = 11, Foreground = Core.Palette.Muted });
+        labels.Children.Add(new TextBlock { Text = product.IsSoldOut ? "Hết hàng" : $"+{product.BasePrice:N0}đ", FontSize = 11, Foreground = Core.Palette.Muted });
         header.Children.Add(labels);
         var card = new Button { Content = header, Style = (Style)FindResource("ToppingCard"), ToolTip = "Thêm 1 phần " + product.Name };
         var minus = new Button { Content = "−", FontSize = 18, Style = (Style)FindResource("Action"), MinWidth = 40, MinHeight = 40, Padding = new Thickness(0), Margin = new Thickness(0, 0, 8, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Bớt " + product.Name };
@@ -189,7 +189,7 @@ public partial class OptionCustomModal : Window
         {
             topping.Label.Text = topping.Count > 0 ? $"×{topping.Count}" : "";
             topping.Minus.Visibility = topping.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            topping.Card.IsEnabled = topping.Count < 10;
+            topping.Card.IsEnabled = topping.Count < 10 && !topping.Product.IsSoldOut;
             topping.Card.Background = topping.Count > 0 ? Core.Palette.AccentSoft : Core.Palette.Surface;
             topping.Card.BorderBrush = topping.Count > 0 ? Core.Palette.Accent : Core.Palette.Border;
         }

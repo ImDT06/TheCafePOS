@@ -66,7 +66,7 @@ public partial class MainWindow
         {
             try
             {
-                if (!decimal.TryParse(input.Text, out var cash)) throw new InvalidOperationException("Nhập số tiền hợp lệ.");
+                if (!Core.CashAmount.TryParse(input.Text, out var cash)) throw new InvalidOperationException("Nhập tiền đầu ca là số nguyên từ 0, không dùng dấu phân cách.");
                 _shifts.OpenShift(cash); window.DialogResult = true; RefreshSession();
                 Toast.Show(this, $"Đã mở ca với {cash:N0}đ tiền đầu ca.");
             }

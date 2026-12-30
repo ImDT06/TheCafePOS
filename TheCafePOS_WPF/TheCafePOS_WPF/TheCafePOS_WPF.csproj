@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="TheCafePOS.RegressionTests" />
+    <InternalsVisibleTo Include="TheCafePOS.SystemTests" />
   </ItemGroup>
 
 </Project>

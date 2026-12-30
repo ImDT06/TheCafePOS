@@ -20,6 +20,7 @@ namespace TheCafePOS_WPF.Views.Dialogs
         private readonly decimal _amount;
         private readonly int _dailyOrderNumber;
         private readonly string _reference;
+        private readonly string _memo;
 
         public VietQRModal(decimal amount, int dailyOrderNumber, string reference, IAuthService auth, IVietQRService bank, ISePayService sePay)
         {
@@ -31,6 +32,7 @@ namespace TheCafePOS_WPF.Views.Dialogs
             _amount = amount;
             _dailyOrderNumber = dailyOrderNumber;
             _reference = reference;
+            _memo = VietQRService.TransferMemo(reference);
 
             TxtOrderNumber.Text = $"Đơn #{_dailyOrderNumber:D2} · Khách quét mã bằng ứng dụng ngân hàng";
             TxtAmount.Text = $"{_amount:N0}đ";
@@ -38,7 +40,7 @@ namespace TheCafePOS_WPF.Views.Dialogs
             TxtBank.Text = Or(account.BankId);
             TxtAccountNo.Text = Or(account.AccountNo);
             TxtAccountName.Text = Or(account.AccountName);
-            TxtMemo.Text = VietQRService.TransferMemo(reference);
+            TxtMemo.Text = _memo;
 
             LoadQRImage();
         }
@@ -56,7 +58,7 @@ namespace TheCafePOS_WPF.Views.Dialogs
         {
             try
             {
-                string qrUrl = _bank.GenerateQRUrl(_amount, _reference);
+                string qrUrl = _bank.GenerateQRUrl(_amount, _memo);
                 var bytes = await Http.GetByteArrayAsync(qrUrl);
                 var bitmap = new BitmapImage();
                 using (var stream = new MemoryStream(bytes))
@@ -98,7 +100,6 @@ namespace TheCafePOS_WPF.Views.Dialogs
         {
             if (!_sePay.Enabled || _qrError is not null) return;
             var since = CafeClock.Now.AddMinutes(-2);
-            string memo = VietQRService.TransferMemo(_reference);
             SetStatus("Đang chờ khách chuyển khoản · tự xác nhận khi tiền về");
             _poll = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
             _poll.Tick += async (_, _) =>
@@ -107,14 +108,14 @@ namespace TheCafePOS_WPF.Views.Dialogs
                 _checking = true;
                 try
                 {
-                    var txId = await _sePay.FindTransferAsync(memo, _amount, since);
+                    var txId = await _sePay.FindTransferAsync(_memo, _amount, since);
                     if (txId is null) return;
                     _poll.Stop();
                     _auth.ApproveBySystem(AuthService.PaymentApprovalAction(_reference, _amount), "SePay:" + txId);
                     SystemSounds.Asterisk.Play();
                     DialogResult = true;
                 }
-                catch (Exception ex) { SetStatus("Chưa kiểm tra được giao dịch tự động (" + ex.Message + "). Chủ quán có thể xác nhận thủ công.", danger: true); }
+                catch (Exception ex) { SetStatus("Chưa kiểm tra được giao dịch tự động (" + ex.Message + "). Bạn có thể xác nhận thủ công sau khi xem biên lai.", danger: true); }
                 finally { _checking = false; }
             };
             _poll.Start();
